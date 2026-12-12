@@ -40,7 +40,10 @@
    "tokens_in",
    "tokens_out",
    "error",
-   "created_at"
+   "created_at",
+   "images_out",
+   "image_calls",
+   "check_calls"
   ],
   "audit_log": [
    "log_id",
@@ -995,5 +998,5 @@
   "tasks>products",
   "tasks>profiles"
  ],
- "taken_at": "2026-11-27"
+ "taken_at": "2026-12-12"
 }

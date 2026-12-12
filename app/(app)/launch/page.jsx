@@ -408,6 +408,12 @@ export default function Launch() {
     setSaving(false);
   }
 
+  // Saving renames every photograph into its final product path, so anything
+  // that reads a photograph has to be shut while it runs. A shoot started
+  // during a save is looking for names that no longer exist, which is how a
+  // run of four shots died with nothing to show for it.
+  const busy = thinking !== '' || saving;
+
   const wantedTotal = IMAGERY.reduce((n, [k]) => n + (imagery.counts[k] || 0), 0);
   const gaps = [
     !words.description && 'No description. Go back and press "Write the description", or type one in.',
@@ -714,7 +720,7 @@ export default function Launch() {
                   <div style={{ marginTop: 14 }}>
                     <div className="row wrap" style={{ gap: 8 }}>
                       <button className="btn btn-primary btn-sm" onClick={runImages}
-                        disabled={thinking !== '' || shots.length === 0 || !keys?.gemini
+                        disabled={busy || shots.length === 0 || !keys?.gemini
                           || ((imagery.counts.Editorial || 0) > 0 && !imagery.look_id)}
                         title={keys?.gemini ? 'Generates from the photos you uploaded' : 'Needs a Gemini key'}>
                         {thinking === 'images'
@@ -757,7 +763,7 @@ export default function Launch() {
                                   button top-right and the keep button overrides
                                   to top-left, so this one takes the bottom. */}
                               <button type="button" title="Redo this one with a change"
-                                disabled={Boolean(thinking)}
+                                disabled={busy}
                                 onClick={() => setRedo({ path: m.path, text: '' })}
                                 style={{ top: 'auto', bottom: 4 }}>↻</button>
                               {m.attempts > 1 && (!m.check || m.check.match) && (
@@ -802,11 +808,11 @@ export default function Launch() {
                                 onText={(f) => setRedo((r) => ({ ...r, text: f(r.text) }))} />
                               <div className="row" style={{ gap: 7, marginTop: 7 }}>
                                 <button className="btn btn-primary btn-sm" onClick={redoOne}
-                                  disabled={!redo.text.trim() || Boolean(thinking)}>
+                                  disabled={!redo.text.trim() || busy}>
                                   {thinking === 'images' ? 'Shooting…' : 'Redo this shot'}
                                 </button>
                                 <button className="btn btn-ghost btn-sm" type="button"
-                                  onClick={() => setRedo(null)} disabled={Boolean(thinking)}>
+                                  onClick={() => setRedo(null)} disabled={busy}>
                                   Cancel
                                 </button>
                               </div>
@@ -876,12 +882,12 @@ export default function Launch() {
 
                 <div className="row wrap" style={{ marginBottom: 10 }}>
                   <button className="btn btn-sm" onClick={runCopy}
-                    disabled={!keyFor(imagery.provider) || thinking !== '' || shots.length === 0}
+                    disabled={!keyFor(imagery.provider) || busy || shots.length === 0}
                     title={keyFor(imagery.provider) ? 'Reads your photos and writes the listing' : 'Needs an AI key'}>
                     {thinking === 'copy' ? 'Reading the photos…' : 'Write the description'}
                   </button>
                   <button className="btn btn-sm" onClick={runPrice}
-                    disabled={!keyFor(imagery.provider) || thinking !== ''}
+                    disabled={!keyFor(imagery.provider) || busy}
                     title={keyFor(imagery.provider) ? 'Searches for comparable pieces' : 'Needs an AI key'}>
                     {thinking === 'price' ? 'Searching…' : 'Find comparable prices'}
                   </button>

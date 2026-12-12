@@ -245,15 +245,46 @@ function b64(buf: Uint8Array) {
   return btoa(bin);
 }
 
-async function asInline(url: string) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Could not read the photo (${res.status}).`);
-  const buf = new Uint8Array(await res.arrayBuffer());
-  if (buf.length > 4_000_000) {
-    throw new Error("That photo is too large to send to the model. Re-upload it; photos are "
-      + "shrunk on upload now, so an older full-size one needs replacing.");
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// Storage answers 400 for an object that is not there, and that is exactly what
+// a stale URL looks like. The launch wizard renames every photograph into its
+// final product path when the piece is saved, so a shoot that began before the
+// save is holding URLs that no longer point at anything -- which is how four
+// runs died in a row with nothing but "(400)" to show for it.
+//
+// So: a momentary refusal is retried, and an absence says plainly what has
+// happened and what to do about it, rather than printing a status code.
+async function asInline(url: string, attempts = 3) {
+  let last = "";
+  for (let i = 1; i <= attempts; i++) {
+    let res: Response;
+    try {
+      res = await fetch(url);
+    } catch (e) {
+      last = e instanceof Error ? e.message : String(e);
+      if (i < attempts) { await sleep(250 * i); continue; }
+      throw new Error(`Could not reach the photo: ${last}`);
+    }
+    if (res.ok) {
+      const buf = new Uint8Array(await res.arrayBuffer());
+      if (buf.length > 4_000_000) {
+        throw new Error("That photo is too large to send to the model. Re-upload it; photos are "
+          + "shrunk on upload now, so an older full-size one needs replacing.");
+      }
+      return { mime: res.headers.get("content-type") || "image/jpeg", data: b64(buf) };
+    }
+    // Gone is gone; retrying cannot bring it back.
+    if (res.status === 400 || res.status === 404) {
+      throw new Error(`The photograph "${decodeURIComponent(url.split("/").pop() ?? url)}" is `
+        + `not in storage any more. Photographs are renamed when the piece is saved, so a shoot `
+        + `started before that save is looking for the old name. Reload the page and shoot from `
+        + `the saved piece.`);
+    }
+    last = String(res.status);
+    if (i < attempts) await sleep(250 * i);
   }
-  return { mime: res.headers.get("content-type") || "image/jpeg", data: b64(buf) };
+  throw new Error(`Could not read the photo (${last}) after ${attempts} tries.`);
 }
 
 async function brandContext(admin: any) {
@@ -798,7 +829,9 @@ async function oneImage(instruction: string, sources: Inline[]) {
       : "The model returned no image and said nothing.");
   }
   const inline = out.inline_data ?? out.inlineData;
-  return { data: inline.data as string, mime: (inline.mime_type ?? inline.mimeType ?? "image/png") as string };
+  return { data: inline.data as string,
+           mime: (inline.mime_type ?? inline.mimeType ?? "image/png") as string,
+           usage: b.usageMetadata ?? null };
 }
 
 // A generated photograph is only worth having if the garment in it is the
@@ -839,7 +872,8 @@ The last photograph is the generated one. Does the ${kind.whole} in it match the
   const said = (b.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? "").join("\n");
   const out = parseJson(said);
   return { match: out.match !== false, confidence: out.confidence ?? "low",
-           differences: Array.isArray(out.differences) ? out.differences.slice(0, 4) : [] };
+           differences: Array.isArray(out.differences) ? out.differences.slice(0, 4) : [],
+           usage: b.usageMetadata ?? null };
 }
 
 // What went wrong last time, handed back as instructions. This is the whole
@@ -858,6 +892,39 @@ the same light. Where this attempt and the owner's photographs disagree about th
 photographs are right and you are wrong. Look at them again before you start.`;
 }
 
+// What a run actually consumed, taken from the provider's own report rather than
+// estimated from the text. Gemini has no usage or cost endpoint an API key can
+// call, so this is the only exact number available anywhere -- and image runs
+// were throwing it away entirely, which is why the usage page showed zeros for
+// the one thing that costs real money.
+//
+// Generation calls and check calls are counted apart, because the gap between
+// image_calls and images_out is the waste: a frame the check rejected was paid
+// for and never kept.
+type Spend = { in: number; out: number; image_calls: number; check_calls: number };
+const noSpend = (): Spend => ({ in: 0, out: 0, image_calls: 0, check_calls: 0 });
+
+function addSpend(a: Spend, usage: any, which: "image" | "check") {
+  if (which === "image") a.image_calls += 1; else a.check_calls += 1;
+  if (!usage) return a;
+  const inc = Number(usage.promptTokenCount ?? 0);
+  const total = Number(usage.totalTokenCount ?? 0);
+  // Image responses do not always break the output out, so fall back to the
+  // difference rather than recording nothing.
+  const outc = usage.candidatesTokenCount !== undefined
+    ? Number(usage.candidatesTokenCount)
+    : Math.max(0, total - inc);
+  a.in += Number.isFinite(inc) ? inc : 0;
+  a.out += Number.isFinite(outc) ? outc : 0;
+  return a;
+}
+
+function mergeSpend(into: Spend, from: Spend) {
+  into.in += from.in; into.out += from.out;
+  into.image_calls += from.image_calls; into.check_calls += from.check_calls;
+  return into;
+}
+
 // One frame, re-shot until the check accepts it or the attempts run out.
 //
 // Only the frame that is kept is ever uploaded. A rejected attempt costs one
@@ -866,27 +933,32 @@ photographs are right and you are wrong. Look at them again before you start.`;
 async function shootOne(instruction: string, payload: Inline[], sources: Inline[],
                         parts: unknown, kind: Kind, wantCheck: boolean) {
   const limit = wantCheck ? MAX_ATTEMPTS : 1;
+  const spend = noSpend();
   let kept: { img: { data: string; mime: string }; verdict: any } | null = null;
   for (let attempt = 1; attempt <= limit; attempt++) {
     const note = kept?.verdict?.differences
       ? correctionBlock(kept.verdict.differences, attempt)
       : "";
     const img = await oneImage(instruction + note, payload);
-    if (!wantCheck) return { img, verdict: null, attempts: attempt };
+    addSpend(spend, (img as any).usage, "image");
+    if (!wantCheck) return { img, verdict: null, attempts: attempt, spend };
     const verdict = await checkOne(sources, img, parts, kind).catch((e) => ({
       match: true, confidence: "unchecked",
       differences: [`Could not check this one: ${e instanceof Error ? e.message : e}`],
     }));
+    addSpend(spend, (verdict as any).usage, "check");
+    // The usage belongs to the run's tally, not on the frame's own record.
+    delete (verdict as any).usage;
     kept = { img, verdict };
     // An unchecked frame is not a rejected one: there is nothing to correct, so
     // re-shooting it would spend the owner's money to learn nothing.
     if (verdict.match || verdict.confidence === "unchecked") {
-      return { img, verdict, attempts: attempt };
+      return { img, verdict, attempts: attempt, spend };
     }
   }
   // Every attempt was rejected. The last one is kept and flagged, so the owner
   // sees what the check objected to rather than an empty run.
-  return { img: kept!.img, verdict: kept!.verdict, attempts: limit };
+  return { img: kept!.img, verdict: kept!.verdict, attempts: limit, spend };
 }
 
 async function store(admin: any, folder: string, label: string, i: number,
@@ -1028,13 +1100,28 @@ Deno.serve(async (req) => {
       // of the real piece the model can see, the less of it it has to invent.
       const sources: Inline[] = [];
       let sourceBytes = 0;
+      // The anchor has always been allowed to go missing without taking the
+      // frame with it. The sources were not, so one stale URL threw away every
+      // frame in the run before a single one was made -- the expensive way to
+      // fail. Now a photograph that cannot be read is reported and skipped, and
+      // the shoot goes ahead on the ones that can.
+      const unreadable: string[] = [];
       for (const u of images.slice(0, MAX_IMAGE_SOURCES)) {
-        const im = await asInline(u);
+        let im: Inline;
+        try { im = await asInline(u); }
+        catch (e) {
+          unreadable.push(e instanceof Error ? e.message : String(e));
+          continue;
+        }
         // Rough: base64 is about four bytes for every three of the original.
         const cost = Math.ceil(im.data.length * 0.75);
         if (sources.length && sourceBytes + cost > MAX_IMAGE_SOURCE_BYTES) break;
         sources.push(im);
         sourceBytes += cost;
+      }
+      if (!sources.length) {
+        return json({ error: unreadable[0]
+          ?? "None of the photographs could be read, so there was nothing to work from." }, 400);
       }
 
       // A frame from earlier in this same run. A white cut-out is deliberately
@@ -1050,6 +1137,10 @@ Deno.serve(async (req) => {
       const folder = crypto.randomUUID();
       const made: any[] = [];
       const failed: string[] = [];
+      const runSpend = noSpend();
+      // Said out loud: a frame shot from four photographs instead of five is not a
+      // failure, but the owner should know which one was missing and why.
+      unreadable.forEach((u) => failed.push(`Skipped a photograph — ${u}`));
 
       if (editorial) {
         // An anchor from earlier in the run stands in as the first frame, so a
@@ -1066,8 +1157,9 @@ Deno.serve(async (req) => {
                                                      p.tweak,
                                                      p.parts, sources.length, kind);
             const withPrev = firstShot ? [...sources, firstShot] : sources;
-            const { img, verdict, attempts } = await shootOne(
+            const { img, verdict, attempts, spend } = await shootOne(
               instruction, withPrev, sources, p.parts, kind, wantCheck);
+            mergeSpend(runSpend, spend);
             if (!firstShot) firstShot = { mime: img.mime, data: img.data };
             made.push(await store(admin, folder, "editorial", i, img,
               { mode, shot_angle: angle, look_id: look.look_id, look_name: look.name,
@@ -1116,7 +1208,8 @@ Deno.serve(async (req) => {
             continue;
           }
           try {
-            const { img, verdict, attempts } = r.value;
+            const { img, verdict, attempts, spend } = r.value;
+            mergeSpend(runSpend, spend);
             made.push(await store(admin, folder, mode.toLowerCase(), i, img,
               { mode, shot_angle: mode === "Detail" ? "Close macro of the cloth"
                         : angleFor(i, p.angles, kind),
@@ -1133,11 +1226,22 @@ Deno.serve(async (req) => {
         }).eq("look_id", look.look_id);
       }
 
-      if (!made.length) throw new Error(failed[0] || "No images came back.");
+      // Written before anything can throw. A run that failed still spent the
+      // tokens it spent, and a failed run recorded as free is exactly how the
+      // waste became invisible.
       if (runId) {
         await admin.from("ai_runs").update({
-          status: "Done", model: IMAGE_MODEL, response: { made: made.length, failed },
+          status: made.length ? "Done" : "Failed",
+          model: IMAGE_MODEL,
+          error: made.length ? null : (failed[0] || "No images came back."),
+          tokens_in: runSpend.in, tokens_out: runSpend.out,
+          images_out: made.length,
+          image_calls: runSpend.image_calls, check_calls: runSpend.check_calls,
+          response: { made: made.length, failed },
         }).eq("run_id", runId);
+      }
+      if (!made.length) {
+        return json({ error: failed[0] || "No images came back.", failed }, 502);
       }
       if (p.job_id) {
         await admin.from("launch_jobs").update({
