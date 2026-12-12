@@ -908,6 +908,47 @@
    "note",
    "sort_order",
    "created_at"
+  ],
+  "clips": [
+   "clip_id",
+   "purpose",
+   "product_id",
+   "post_id",
+   "campaign_id",
+   "look_id",
+   "source_image_id",
+   "source_url",
+   "model",
+   "prompt",
+   "seconds",
+   "resolution",
+   "aspect",
+   "provider",
+   "job_id",
+   "status_url",
+   "status",
+   "error",
+   "video_url",
+   "storage_path",
+   "public_url",
+   "bytes",
+   "billed_seconds",
+   "created_at",
+   "updated_at",
+   "created_by"
+  ],
+  "model_rates": [
+   "rate_id",
+   "provider",
+   "model",
+   "unit",
+   "amount",
+   "currency",
+   "resolution",
+   "note",
+   "source_url",
+   "taken_on",
+   "active"
   ]
  },
  "note": "Read from the live database with information_schema. Refresh after any migration: qa/schema.py says how.",
@@ -937,6 +978,11 @@
   "carts>contacts",
   "carts>orders",
   "carts>products",
+  "clips>campaign_posts",
+  "clips>campaigns",
+  "clips>looks",
+  "clips>product_images",
+  "clips>products",
   "contact_companies>companies",
   "contact_companies>contacts",
   "contact_events>campaigns",
@@ -998,5 +1044,6 @@
   "tasks>products",
   "tasks>profiles"
  ],
- "taken_at": "2026-12-12"
+ "taken_at": "2026-12-13",
+ "taken_on": null
 }
