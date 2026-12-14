@@ -62,7 +62,7 @@ def run():
         # next page added to a section trips this check rather than sliding past
         # it.
         counts = pg.eval_on_selector_all(".nav-sec-n", "e => e.map(x => x.textContent.trim())")
-        if counts != ["4", "7", "3", "5", "3", "5", "5", "6"]:
+        if counts != ["4", "7", "3", "5", "4", "5", "5", "6"]:
             bad.append(f"section counts are {counts}")
         if max(int(c) for c in counts) > 7:
             bad.append(f"a section now holds more than 7 pages: {counts}")
@@ -97,8 +97,8 @@ def run():
                 h.click(); pg.wait_for_timeout(120)
         icons = pg.eval_on_selector_all(".nav .ico",
             "e => e.map(x => (x.children[0] && x.children[0].tagName.toLowerCase()) || ('text:' + x.textContent.trim()))")
-        if len(icons) < 39:
-            bad.append(f"only {len(icons)} rail icons on screen with every section open, expected 39")
+        if len(icons) < 40:
+            bad.append(f"only {len(icons)} rail icons on screen with every section open, expected 40")
         glyphs = [t for t in icons if t != "svg"]
         if glyphs:
             bad.append(f"{len(glyphs)} of {len(icons)} rail icons are not drawings: {glyphs[:5]}")

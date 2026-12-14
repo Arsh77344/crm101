@@ -32,6 +32,13 @@ const TONE = {
   // misunderstanding this feature cannot afford.
   Open: '', Closed: '', 'Needs you': 'b-amber', 'Waiting on customer': 'b-blue',
   'Ready to send': 'b-amber', Sent: 'b-green', Held: 'b-red',
+  // A competitor, and a thing observed about one. Amber is 'wants your
+  // attention' everywhere else in this map, so a rival is amber and a brand
+  // studied rather than answered is blue. None of it is green -- green means
+  // done here, and watching a competitor is never done.
+  Rival: 'b-amber', Reference: 'b-blue', Volume: '',
+  Ad: 'b-amber', Press: 'b-blue', Stockist: 'b-blue',
+  Launch: '', Price: '', Social: '', Other: '',
   Lost: 'b-red', Failed: 'b-red', Error: 'b-red', OptedOut: 'b-red', DoNotContact: 'b-red',
   Cancelled: 'b-red', RTO: 'b-red', Refunded: 'b-red', Rejected: 'b-red', Archived: '', Disconnected: '',
 };
