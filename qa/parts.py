@@ -47,18 +47,29 @@ def client_kinds():
     return out
 
 
+# A label key in the KINDS table, quoted or not. It must allow a space: the
+# regex here used to be [A-Z][\w-]* , which silently read "Centre stone" as
+# "Centre" and then reported the browser as offering a label the function could
+# not explain. The drift it found was its own.
+LABEL_KEY = r'^\s+(?:"([A-Z][^"]*)"|([A-Z]\w*)):'
+
+
+def _labels(block):
+    return ["".join(m) for m in re.findall(LABEL_KEY, block, re.M)]
+
+
 def server_kinds():
     """{kind name: [labels]} from each `parts: {...}` block in the KINDS table."""
     text = open(SERVER, encoding="utf-8").read()
     out = {}
     # KINDS entries plus the GENERIC fallback
     for m in re.finditer(r"(\w+): \{\n\s+whole: \"[^\"]+\",(.*?)\n  \},", text, re.S):
-        out[m.group(1)] = re.findall(r"^\s+\"?([A-Z][\w-]*)\"?:", m.group(2), re.M)
+        out[m.group(1)] = _labels(m.group(2))
     g = re.search(r"const GENERIC: Kind = \{(.*?)\n\};", text, re.S)
     if g:
         p = re.search(r"parts: \{(.*?)\n  \},", g.group(1), re.S)
         if p:
-            out["GENERIC"] = re.findall(r"^\s+\"?([A-Z][\w-]*)\"?:", p.group(1), re.M)
+            out["GENERIC"] = _labels(p.group(1))
     return out
 
 
@@ -89,6 +100,37 @@ def main():
     missing = sorted(set(k.lower() for k in server) - reachable - {"generic"})
     for k in missing:
         bad.append(f"the function has a {k!r} kind the browser offers no labels for")
+
+    # --- what a photograph cannot show -----------------------------------
+    #
+    # Each kind carries a `never` list: the claims a model will write with
+    # complete confidence from a photograph that shows none of them -- a carat
+    # weight, a clarity grade, a GI certificate, how many hours it took to
+    # weave. The list is worthless if it never reaches the prompt, and nothing
+    # on screen would reveal that, so the wiring is checked at the source.
+    server_text = open(SERVER, encoding="utf-8").read()
+    for name, block in re.findall(r"(\w+): \{\n\s+whole: \"[^\"]+\",(.*?)\n  \},",
+                                  server_text, re.S):
+        # Anchored to the start of the line: a substring test passes on a
+        # renamed `_never:`, which is exactly how this check first failed to
+        # see its own planted fault.
+        if not re.search(r"^\s+never: \[", block, re.M):
+            bad.append(f"the {name} kind has no `never` list, so nothing stops a grade, a "
+                       f"certificate or a weight being invented for it")
+    # The list has to be RENDERED, not merely mentioned. Testing for
+    # "kind.never" passes on a prompt that only checks whether the list is
+    # non-empty and then prints none of it.
+    if "kind.never.map(" not in server_text:
+        bad.append("COPY_RULES never renders kind.never, so every `never` list is dead text")
+    # Taken line by line rather than by matching balanced parentheses: the
+    # arguments before the kind contain parentheses of their own, and a regex
+    # that stops at the first ')' reads the call as ending before the kind.
+    calls = [l for l in server_text.splitlines() if "COPY_RULES(" in l]
+    if not calls:
+        bad.append("nothing calls COPY_RULES any more")
+    elif not all("kindOf(" in l for l in calls):
+        bad.append("the copy call does not pass the piece's own kind to COPY_RULES, so the "
+                   "`never` list that applies never reaches the model")
 
     print(f"=== parts: {len(bad)} problem(s) "
           f"({len(client)} kinds in the browser, {len(server)} in the function, "

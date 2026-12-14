@@ -77,9 +77,12 @@ const MAX_IMAGE_SOURCE_BYTES = 12_000_000;
 
 // What differs between the kinds of article the brand sells. Everything else in
 // this file is about photography and holds whatever is in front of the camera.
-// Sarees are what is sold today; the other entries are first drafts, written to
-// be corrected by someone who knows the article, not to be trusted as they are.
-// Adding a kind is adding an entry here.
+// The house sells across categories now -- cloth through to stones -- so the
+// saree entry is no longer the only checked one by default; it is simply the
+// only one the owner has read. Everything marked `draft` is a first draft,
+// written to be corrected by someone who knows the article, not to be trusted
+// as it stands. Adding a kind is adding an entry here, and every entry needs a
+// `never` list: qa/parts.py refuses a kind without one.
 type Kind = {
   whole: string;        // what one of them is called
   parts: Record<string, string>;  // what a supplied photograph can be of
@@ -88,6 +91,7 @@ type Kind = {
   holder: string;       // what it is displayed on when nobody is wearing it
   flat: string;         // how it lies for a flat study
   angles: string[];     // the camera positions worth shooting
+  never?: string[];     // claims a photograph cannot support, however confident a model sounds
   draft?: boolean;      // true where the vocabulary has not been checked by the owner
 };
 
@@ -111,6 +115,11 @@ const KINDS: Record<string, Kind> = {
       "every motif: its shape, its size, its spacing and where it sits",
       "the pallu: its pattern and how it differs from the body",
       "anything that comes with it, such as a blouse piece, as photographed",
+    ],
+    never: [
+      "a thread count, a weight in grams, or a length and width in numbers",
+      "a silk mark, a GI registration or any other certification",
+      "the number of hours, days or months it took to weave",
     ],
     holder: "a plain matte dress form in a single neutral colour, faceless and without hair, "
       + "standing on its stand, the kind a shop uses",
@@ -146,6 +155,11 @@ const KINDS: Record<string, Kind> = {
       "every motif: its shape, its size, its spacing and where it sits",
       "the fringe or finish at the ends, exactly as photographed",
     ],
+    never: [
+      "a grade, a quality letter, a micron figure or a thread count",
+      "a certification, a GI registration or a lab test",
+      "the number of hours, days or months it took to make",
+    ],
     holder: "a plain matte dress form in a single neutral colour, faceless and without hair, "
       + "standing on its stand",
     flat: "opened out on the surface with one corner turned back, so the field, the border and "
@@ -155,6 +169,54 @@ const KINDS: Record<string, Kind> = {
       "Turned about forty-five degrees, the fabric falling into soft folds.",
       "Worn over the shoulders, three-quarter length, showing how it falls.",
       "A close frame on the border and the end panel, filling most of the image.",
+    ],
+  },
+  // A pashmina is not a kind of shawl for this purpose. Kani is woven on wooden
+  // spools from a coded naqsha; sozni is needlework added after the cloth comes
+  // off the loom; tilla is flat metal thread. Those are three different things
+  // that a photograph shows three different ways, and the shawl entry above has
+  // a word for none of them. It also attracts the claims most likely to be
+  // invented -- a grade, a micron figure, a GI certificate -- none of which is
+  // visible in a photograph.
+  pashmina: {
+    whole: "pashmina shawl",
+    draft: true,
+    parts: {
+      Overall: "the whole shawl opened out, so its proportions and layout are visible",
+      Ground: "the plain field of the cloth, for its colour and its weave",
+      Border: "the border running along the edge",
+      Palla: "the decorated end panel",
+      Embroidery: "a frame on the needlework, close enough that individual stitches read",
+      "Close-up": "a close macro of the weave itself, for texture and thread only, not proportion",
+      Draped: "the shawl worn over the shoulders, for fall and weight",
+    },
+    layout: "the plain ground, the border along the edges, the decorated panel at each end",
+    copy: [
+      "the ground colour, and whether it is even or shifts across the cloth",
+      "the weave as it reads at this scale: plain, twill, or the stepped interlocking blocks of colour a kani produces",
+      "the embroidery, where there is any: where it sits, how densely it covers the ground, and whether it is fine needlework in coloured silk or flat metal thread",
+      "the border: its width relative to the shawl, its pattern, and where it runs",
+      "every motif, the buta especially: its shape, its size, its spacing and which way it faces",
+      "the end panels, and how they differ from the ground",
+      "the finish at the ends, fringed or hemmed, exactly as photographed",
+    ],
+    never: [
+      "a grade, a quality letter, or a micron or count figure",
+      "the ply, or how many threads are twisted into the yarn",
+      "whether it is certified, GI-registered, lab-tested or hallmarked, or by whom",
+      "where it was woven, or by whom, beyond what the notes say",
+      "that it will pass a ring test, or any other claim a photograph cannot show",
+      "the number of hours, days or months it took to make",
+    ],
+    holder: "a plain matte dress form in a single neutral colour, faceless and without hair, "
+      + "standing on its stand",
+    flat: "opened out on the surface with one end panel turned so that it reads, so the ground, "
+      + "the border and the palla are all visible in one photograph",
+    angles: [
+      "Straight on from the front, the whole shawl square to camera.",
+      "A close frame on the end panel, filling most of the image.",
+      "Turned about forty-five degrees over the shoulders, so the fall reads as depth.",
+      "A close macro of the weave and any embroidery.",
     ],
   },
   jewellery: {
@@ -177,6 +239,12 @@ const KINDS: Record<string, Kind> = {
       "the length, the drop and the proportion of each element to the others",
       "the clasp or fastening, as photographed",
     ],
+    never: [
+      "a carat weight, a clarity grade, a colour grade or a cut grade",
+      "a certificate, a certifying body or a certificate number",
+      "the metal's purity, karat, fineness or hallmark",
+      "whether a stone is natural, treated or lab-grown",
+    ],
     holder: "a plain neutral bust, stand or tray of the kind a jeweller uses, with nothing "
       + "else on it",
     flat: "laid on the surface and arranged so its full length and every element read at once, "
@@ -185,6 +253,55 @@ const KINDS: Record<string, Kind> = {
       "Straight on, the whole piece square to camera and lit to show the metal.",
       "A close frame on the central element, filling most of the image.",
       "Turned slightly, so the depth of the setting and the stones read.",
+      "Worn, three-quarter, for scale against a body.",
+    ],
+  },
+  // Stones. Nothing in this workspace is more easily invented than a grade. A
+  // model that has read a thousand jewellery listings will write "VS1" or "GIA
+  // certified" with complete confidence, from a photograph that can show
+  // neither -- and a luxury listing that invents a certificate is a different
+  // class of mistake from one that describes a motif loosely. Hence the longest
+  // `never` list of any kind here.
+  diamond: {
+    whole: "piece of fine jewellery set with stones",
+    draft: true,
+    parts: {
+      Overall: "the whole piece, so its proportions and how it sits are visible",
+      "Centre stone": "the principal stone, framed close",
+      Setting: "how the stones are held: the metal around them and between them",
+      Reverse: "the back of the piece, showing the finish, the gallery and any mark",
+      Clasp: "the clasp, hook or fastening",
+      "Close-up": "a close macro, for the colour of the metal and the surface of the stones",
+      Worn: "the piece worn, for scale against a body",
+    },
+    layout: "the principal stone, with the other stones and the metalwork arranged around it, "
+      + "in the proportion the photographs show",
+    copy: [
+      "the outline shape of each stone as it reads in the photograph -- round, oval, rectangular with cut corners, pear, and so on",
+      "how the stones are arranged, and the size of each relative to the others and to the whole piece",
+      "how the stones are held: in claws, in a rim of metal, set flush into the surface, or run in a channel",
+      "the colour of the metal and its finish, polished, matte or oxidised",
+      "the colour of each stone as photographed, in plain words",
+      "the metalwork between and behind the stones at the scale the photographs show",
+      "the length, the drop and the proportion of each element to the others",
+    ],
+    never: [
+      "a carat weight, or any weight at all",
+      "a clarity grade, a colour grade or a cut grade",
+      "a certificate, a certifying body or a certificate number",
+      "the metal's purity, karat, fineness or hallmark",
+      "a total stone count, unless every stone is visible and countable in the photographs",
+      "where a stone came from, or whether it has been treated, enhanced or grown in a laboratory",
+    ],
+    holder: "a plain neutral bust, stand or tray of the kind a jeweller uses, with nothing "
+      + "else on it",
+    flat: "laid on the surface and arranged so that every element reads at once, with any chain "
+      + "falling in a natural curve rather than pulled straight",
+    angles: [
+      "Straight on, the whole piece square to camera and lit so the metal and the stones both read.",
+      "A close frame on the principal stone, filling most of the image.",
+      "Turned slightly, so the depth of the setting and the height of the stones read.",
+      "The back of the piece, flat to camera.",
       "Worn, three-quarter, for scale against a body.",
     ],
   },
@@ -224,7 +341,15 @@ const GENERIC: Kind = {
 function kindOf(piece: any): Kind {
   const hay = `${piece?.category ?? ""} ${piece?.fabric ?? ""}`.toLowerCase();
   if (/saree|sari|lehenga|dupatta/.test(hay)) return KINDS.saree;
-  if (/shawl|stole|pashmina|wrap/.test(hay)) return KINDS.shawl;
+  // Order matters here, and it is the whole reason these two exist. 'pashmina'
+  // used to land on `shawl` and a diamond necklace on `jewellery`, which meant
+  // the narrower vocabulary was never reached. Each specific kind is tried
+  // before the general one that would otherwise swallow it.
+  if (/pashmina|cashmere|kani|sozni|jamawar|pashm/.test(hay)) return KINDS.pashmina;
+  if (/shawl|stole|wrap|scarf/.test(hay)) return KINDS.shawl;
+  if (/diamond|solitaire|polki|kundan|jadau|navratna|gemstone|emerald|ruby|sapphire/.test(hay)) {
+    return KINDS.diamond;
+  }
   if (/jewel|necklace|earring|bangle|bracelet|ring|jhumka|pendant|chain/.test(hay)) {
     return KINDS.jewellery;
   }
@@ -342,7 +467,7 @@ ordinary arrangement for this kind of article — ${kind.layout} — and build i
 were given. Do not invent a motif, a colour or a detail that is in none of the photographs.`}`;
 }
 
-const COPY_RULES = (b: string, hasMarket: boolean, tight: boolean) => `${b}
+const COPY_RULES = (b: string, hasMarket: boolean, tight: boolean, kind: Kind) => `${b}
 
 You are writing a product listing from photographs of one real piece.\n${NEVER}
 Return only JSON:
@@ -354,6 +479,10 @@ The title is under 70 characters. The description is ${tight ? "50 to 80" : "60 
 photograph with certainty, so give your best reading and list anything you are unsure of in
 "uncertain". Use "" for any field the photographs do not show clearly rather than guessing.
 The description must not state a material or technique that is listed in "uncertain".${
+  kind.never?.length ? `\n\nThese are measurements, documents and claims, not things a photograph can
+show. Never state one unless it is written in the notes you were given, and never imply it in
+different words. If a buyer would need it, leave it out and let the owner add it:
+${kind.never.map((n) => `- ${n}`).join("\n")}` : ""}${
   tight ? `\nKeep every highlight to a few words. Completing the JSON matters more than length.` : ""}${
   hasMarket ? `\n\nYou are also given what comparable pieces are selling for elsewhere. Use it only to judge how
 plainly or richly to write and which details buyers in this bracket care about. Do not mention
@@ -1263,7 +1392,7 @@ Deno.serve(async (req) => {
       const body = (describe(p.piece ?? {}, p.brief ?? "")
         || "Nothing typed in yet — read the photographs.")
         + partsBlock(p.parts, seen, kindOf(p.piece ?? {})) + market;
-      out = await ask(provider, COPY_RULES(brand, Boolean(market), tight),
+      out = await ask(provider, COPY_RULES(brand, Boolean(market), tight, kindOf(p.piece ?? {})),
                       `The piece:\n${body}`, images, false);
     } else if (action === "price") {
       out = await ask(provider, PRICE_RULES(brand, tight),
