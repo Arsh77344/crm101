@@ -88,7 +88,7 @@ option{background:var(--panel);color:var(--ink)}
 
 /* ============ shell ============ */
 .shell{display:grid;grid-template-columns:216px 1fr;min-height:100vh}
-.sidebar{background:var(--sidebar);padding:14px 10px;position:sticky;top:0;height:100vh;
+.sidebar{background:var(--sidebar);padding:12px 8px;position:sticky;top:0;height:100vh;
   overflow-y:auto;display:flex;flex-direction:column;border-right:1px solid var(--line)}
 [data-theme="dark"] .sidebar{border-right-color:#1d1f24}
 .brand{display:flex;align-items:center;gap:9px;padding:6px 8px 12px}
@@ -98,18 +98,22 @@ option{background:var(--panel);color:var(--ink)}
 .brand-name{color:#f4f4f5;font-size:13.5px;font-weight:600;letter-spacing:-.01em;display:block}
 .brand-sub{display:block;font-size:10.5px;color:#7c7c88;margin-top:-1px}
 .nav{flex:1}
-.nav a{display:flex;align-items:center;gap:8px;padding:6px 9px;border-radius:8px;
+.nav a{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;
   color:#b4b4bf;font-size:13px;line-height:1.3;
   transition:background .16s var(--ease),color .16s var(--ease)}
 .nav a:hover{background:#ffffff0d;color:#f4f4f5}
 .nav a.on{background:#ffffff14;color:#fff;font-weight:500}
-.nav .ico{width:14px;text-align:center;font-size:11px;opacity:.75}
+/* A 16px box for a 16px drawing. It was a 14px box holding an 11px glyph,
+   which is why nothing lined up and several marks were unreadable. */
+.nav .ico{width:16px;height:16px;display:inline-flex;align-items:center;
+  justify-content:center;opacity:.75;flex-shrink:0}
+.nav a:hover .ico,.nav a.on .ico{opacity:1}
 .nav-home{margin-bottom:4px}
 
 /* A section: a header you click, and the pages it holds. */
 .nav-sec{border-top:1px solid #ffffff0d}
 .nav-sec:first-of-type{border-top:0}
-.nav-sec-head{display:flex;align-items:center;gap:7px;width:100%;padding:7px 9px;
+.nav-sec-head{display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;
   background:none;border:0;border-radius:8px;cursor:pointer;color:#9a9aa6;
   transition:background .16s var(--ease),color .16s var(--ease);
   font-size:11.5px;font-weight:600;letter-spacing:.02em;text-align:left}
@@ -121,7 +125,8 @@ option{background:var(--panel);color:var(--ink)}
 .nav-sec-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nav-sec-n{font-size:10.5px;font-weight:500;color:#60606d;flex-shrink:0}
 .nav-dot{width:5px;height:5px;border-radius:50%;background:var(--accent);flex-shrink:0}
-.nav-sec-body{padding:1px 0 5px 11px}
+/* 12 lines each child icon up under the section name rather than 11. */
+.nav-sec-body{padding:2px 0 6px 12px}
 .side-foot{padding:10px 8px 2px;border-top:1px solid #ffffff12;margin-top:10px}
 .side-foot .who{color:#e4e4e7;font-size:12.5px;line-height:1.25}
 .side-foot .role{font-size:11px;color:#71717f;text-transform:capitalize}

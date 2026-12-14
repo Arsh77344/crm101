@@ -14,7 +14,8 @@ EXTRA = {"profiles": [{"id": USER["id"], "email": USER["email"], "full_name": "M
                        "role": "owner", "created_at": "2026-01-01T00:00:00Z"}],
          "settings": [{"setting_key": "brand_name", "setting_value": "Zarivia"},
                       {"setting_key": "brand_sells", "setting_value": "sarees"}]}
-SECTIONS = ["Catalogue", "Sales", "Fulfilment", "Marketing", "Messaging", "Money", "Workspace"]
+SECTIONS = ['Catalogue', 'Sales', 'Fulfilment', 'Marketing',
+            'Measurement', 'Messaging', 'Money', 'Workspace']
 
 def run():
     bad = []
@@ -54,18 +55,17 @@ def run():
 
         # 2. Every shut section says how many pages it holds.
         #
-        # Marketing holds 9, two over what the rest of the rail keeps to. That is
-        # a decision, not a slip: the occasions calendar had to sit beside the
-        # content calendar to be findable, and an unreachable page is worse than
-        # a long section. Retiring '/generate', which the campaign studio
-        # supersedes, would bring it back to 7. Recorded here so the next page
-        # added to Marketing trips this check rather than sliding past it.
+        # Eight sections now, none over seven. Marketing held nine, two over
+        # what the rest of the rail keeps to; '/generate' has been retired, the
+        # campaign studio having superseded it, and reading a number has been
+        # split from planning a campaign into Measurement. Recorded here so the
+        # next page added to a section trips this check rather than sliding past
+        # it.
         counts = pg.eval_on_selector_all(".nav-sec-n", "e => e.map(x => x.textContent.trim())")
-        # Messaging went from 4 to 5 when the inbox was added.
-        if counts != ["4", "7", "3", "9", "5", "5", "6"]:
+        if counts != ["4", "7", "3", "5", "3", "5", "5", "6"]:
             bad.append(f"section counts are {counts}")
-        if max(int(c) for c in counts) > 9:
-            bad.append(f"a section now holds more than 9 pages: {counts}")
+        if max(int(c) for c in counts) > 7:
+            bad.append(f"a section now holds more than 7 pages: {counts}")
 
         # 3. A section opens on click, and says so to a screen reader.
         head = pg.get_by_role("button", name=re.compile("Marketing"))
@@ -83,12 +83,38 @@ def run():
         after = " ".join(links())
         if "Campaigns" not in after:
             bad.append("the section opened by hand shut itself after navigating")
+        # Every icon in the rail is a drawing from components/Icon.jsx, not a
+        # text glyph. The glyphs were the problem: each came from whatever font
+        # carried it, so no two matched, and three of them meant three things
+        # each. A reverted icon would otherwise look fine in a screenshot.
+        #
+        # Every section is opened first. Sat in step 2 this swept one icon — the
+        # standalone dashboard link — and a glyph planted anywhere else walked
+        # straight past it.
+        for i in range(len(SECTIONS)):
+            h = pg.query_selector_all(".nav-sec-head")[i]
+            if h.get_attribute("aria-expanded") == "false":
+                h.click(); pg.wait_for_timeout(120)
+        icons = pg.eval_on_selector_all(".nav .ico",
+            "e => e.map(x => (x.children[0] && x.children[0].tagName.toLowerCase()) || ('text:' + x.textContent.trim()))")
+        if len(icons) < 39:
+            bad.append(f"only {len(icons)} rail icons on screen with every section open, expected 39")
+        glyphs = [t for t in icons if t != "svg"]
+        if glyphs:
+            bad.append(f"{len(glyphs)} of {len(icons)} rail icons are not drawings: {glyphs[:5]}")
+        empty = pg.eval_on_selector_all(".nav .ico svg", "e => e.filter(x => !x.children.length).length")
+        if empty:
+            bad.append(f"{empty} rail icons are empty")
+        dashed = pg.eval_on_selector_all(".nav .ico svg [stroke-dasharray]", "e => e.length")
+        if dashed:
+            bad.append(f"{dashed} rail icons fell back to the not-drawn box — a name with no drawing")
+
         # 5. ...and the section holding the page you are on opens itself.
         if "Tasks" not in after:
             bad.append("the section holding the current page did not open itself")
-        # the label carries its icon, so compare on the label text alone
-        on = pg.eval_on_selector_all(".nav a.on",
-            "e => e.map(x => x.textContent.replace(/^\\s*\\S\\s*/, '').trim())")
+        # The icon is a drawing now, so it contributes no text — this used to
+        # strip a leading glyph, and stripping one off 'Tasks' gave 'asks'.
+        on = pg.eval_on_selector_all(".nav a.on", "e => e.map(x => x.textContent.trim())")
         if on != ["Tasks"]:
             bad.append(f"marked as current: {on}, expected ['Tasks']")
 

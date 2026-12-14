@@ -61,8 +61,10 @@ def run():
         pg.on("pageerror", lambda e: errs.append(f"PAGEERROR {e}"))
 
         # 1. the microphone is on the pages that take a brief
+        # '/generate' was retired with the chrome refactor; the campaign studio
+        # that superseded it is the first entry here and carries the microphone.
         for path, where in [("/studio/", "campaign studio"),
-                            ("/generate/", "campaign builder"), ("/brands/", "a records form")]:
+                            ("/brands/", "a records form")]:
             pg.goto(BASE + path, wait_until="networkidle", timeout=20000)
             pg.wait_for_timeout(700)
             if path == "/brands/":

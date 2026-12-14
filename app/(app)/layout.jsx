@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSession, canManage } from '@/lib/session';
 import { sb } from '@/lib/db';
 import { initials } from '@/components/ui';
+import Icon from '@/components/Icon';
 import { LightboxProvider } from '@/components/Lightbox';
 import { HOME, NAV, sectionOf } from '@/lib/nav';
 
@@ -70,7 +71,7 @@ export default function WorkspaceLayout({ children }) {
         <nav className={`nav ${navOpen ? 'show' : ''}`}>
           <Link href={HOME[0]} className={`nav-home ${here === '/' ? 'on' : ''}`}
             onClick={() => setNavOpen(false)}>
-            <span className="ico">{HOME[2]}</span>{HOME[1]}
+            <span className="ico"><Icon name={HOME[2]} /></span>{HOME[1]}
           </Link>
 
           {NAV.map(([group, items]) => {
@@ -92,7 +93,7 @@ export default function WorkspaceLayout({ children }) {
                     {items.map(([href, label, ico]) => (
                       <Link key={href} href={href} className={here.startsWith(href) ? 'on' : ''}
                         onClick={() => setNavOpen(false)}>
-                        <span className="ico">{ico}</span>{label}
+                        <span className="ico"><Icon name={ico} /></span>{label}
                       </Link>
                     ))}
                   </div>)}
