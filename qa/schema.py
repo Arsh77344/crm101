@@ -94,6 +94,33 @@ def asked_for(text):
                 if c and c not in NOT_A_COLUMN and re.fullmatch(r"[a-z_][a-z0-9_]*", c):
                     yield table, c, False
 
+# Columns named in filters and ordering, not in the select list.
+#
+# asked_for() above reads `.select(...)` only, which left a hole wide enough to
+# drive the whole competitors page through: a query that selects '*' yields no
+# column references at all, so every `.eq()` and `.order()` on it went
+# unchecked. Two deliberately wrong column names planted in that page were not
+# noticed. These are exactly the references that fail loudest at runtime -- a
+# bad column in a filter is a 400 from PostgREST, not a missing value.
+FILTERS = ("eq", "neq", "gt", "gte", "lt", "lte", "like", "ilike", "is", "in",
+           "contains", "containedBy", "order", "not")
+
+
+def filtered_on(text):
+    """(table, column, False) for every filter or order on a known .from()."""
+    # Each .from('t') owns the chain up to the next .from(, so a second query in
+    # the same function cannot borrow the first one's table.
+    starts = [(m.start(), m.group(1)) for m in
+              re.finditer(r"\.from\(\s*['\"]([a-z_]+)['\"]\s*\)", text)]
+    for i, (at, table) in enumerate(starts):
+        end = starts[i + 1][0] if i + 1 < len(starts) else len(text)
+        chain = text[at:end]
+        for m in re.finditer(r"\.(%s)\(\s*['\"]([a-z_]+)['\"]" % "|".join(FILTERS), chain):
+            col = m.group(2)
+            if col not in NOT_A_COLUMN:
+                yield table, col, False
+
+
 
 def main():
     snap = json.load(open(os.path.join(ROOT, "qa", "schema-snapshot.json")))
@@ -105,7 +132,7 @@ def main():
             text = open(path, encoding="utf-8").read()
         except OSError:
             continue
-        for table, name, is_join in asked_for(text):
+        for table, name, is_join in list(asked_for(text)) + list(filtered_on(text)):
             checked += 1
             where = os.path.relpath(path, ROOT)
             if table not in cols:
@@ -121,6 +148,23 @@ def main():
                 near = [c for c in cols[table] if c.startswith(name[:4])]
                 bad.append(f"{where}: {table} has no column {name!r}"
                            + (f" — did you mean {', '.join(near)}?" if near else ""))
+
+    # The tier ladder lives in SQL and is rendered in the app, and nothing
+    # connects the two. A tier the view can emit but the TONE map has no entry
+    # for renders as an untoned badge -- visible only to somebody who already
+    # knew what colour to expect.
+    import glob
+    view = ""
+    for f in glob.glob(os.path.join(ROOT, "supabase", "*_competitor_categories_and_ads.sql")):
+        view = open(f, encoding="utf-8").read()
+    if view:
+        tiers = set(re.findall(r"then '([A-Z][a-z]+)'", view)) | {"New"}
+        ui = open(os.path.join(ROOT, "components", "ui.jsx"), encoding="utf-8").read()
+        tone = re.search(r"const TONE[^=]*=\s*\{(.*?)\n\};", ui, re.S)
+        keys = set(re.findall(r"(?:^|[,{\s])'?([A-Za-z][A-Za-z ]*?)'?\s*:", tone.group(1))) if tone else set()
+        for t in sorted(tiers - keys):
+            bad.append(f"the ad_performance view can return the tier {t!r} but components/ui.jsx "
+                       f"has no TONE entry for it, so it would render untoned")
 
     seen, uniq = set(), []
     for b in bad:

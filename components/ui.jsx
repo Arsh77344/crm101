@@ -34,9 +34,16 @@ const TONE = {
   'Ready to send': 'b-amber', Sent: 'b-green', Held: 'b-red',
   // A competitor, and a thing observed about one. Amber is 'wants your
   // attention' everywhere else in this map, so a rival is amber and a brand
-  // studied rather than answered is blue. None of it is green -- green means
+  // studied rather than answered is blue. None of THESE is green -- green means
   // done here, and watching a competitor is never done.
   Rival: 'b-amber', Reference: 'b-blue', Volume: '',
+
+  // The time-on-air ladder, which is a different kind of thing and does reach
+  // green. It is not a status of our work: it is a measurement of how long one
+  // of their ads has been paid for. Nobody keeps an ad up for ninety days by
+  // accident, so Evergreen means 'this is working for them', and that is worth
+  // the strongest colour on the page. Five steps, five distinguishable tones.
+  New: '', Testing: 'b-blue', Winner: 'b-accent', Gold: 'b-amber', Evergreen: 'b-green',
   Ad: 'b-amber', Press: 'b-blue', Stockist: 'b-blue',
   Launch: '', Price: '', Social: '', Other: '',
   Lost: 'b-red', Failed: 'b-red', Error: 'b-red', OptedOut: 'b-red', DoNotContact: 'b-red',

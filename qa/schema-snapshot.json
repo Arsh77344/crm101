@@ -12,6 +12,39 @@
    "follow_up_at",
    "created_at"
   ],
+  "ad_appearances": [
+   "appearance_id",
+   "ad_id",
+   "seen_on",
+   "still_running",
+   "source"
+  ],
+  "ad_performance": [
+   "ad_id",
+   "competitor_id",
+   "archive_id",
+   "platform",
+   "page_name",
+   "display_format",
+   "collation_id",
+   "headline",
+   "body",
+   "cta",
+   "hook",
+   "landing_url",
+   "landing_canonical",
+   "countries",
+   "source",
+   "note",
+   "first_seen",
+   "last_seen",
+   "still_running",
+   "created_at",
+   "created_by",
+   "duration_days",
+   "tier",
+   "times_seen"
+  ],
   "agent_runs": [
    "run_id",
    "department",
@@ -224,6 +257,13 @@
    "order_id",
    "note"
   ],
+  "categories": [
+   "category_id",
+   "slug",
+   "name",
+   "sort_order",
+   "active"
+  ],
   "clips": [
    "clip_id",
    "purpose",
@@ -272,6 +312,51 @@
    "wholesale_tier",
    "notes",
    "created_at"
+  ],
+  "competitor_ads": [
+   "ad_id",
+   "competitor_id",
+   "archive_id",
+   "platform",
+   "page_name",
+   "display_format",
+   "collation_id",
+   "headline",
+   "body",
+   "cta",
+   "hook",
+   "landing_url",
+   "landing_canonical",
+   "countries",
+   "source",
+   "note",
+   "first_seen",
+   "last_seen",
+   "still_running",
+   "created_at",
+   "created_by"
+  ],
+  "competitor_cadence": [
+   "competitor_id",
+   "kind",
+   "month",
+   "added"
+  ],
+  "competitor_catalogue": [
+   "entry_id",
+   "competitor_id",
+   "url",
+   "kind",
+   "title",
+   "lastmod",
+   "first_seen",
+   "last_seen",
+   "gone",
+   "created_at"
+  ],
+  "competitor_categories": [
+   "competitor_id",
+   "category_id"
   ],
   "competitor_notes": [
    "note_id",
@@ -1006,6 +1091,7 @@
   "activities>companies",
   "activities>contacts",
   "activities>opportunities",
+  "ad_appearances>competitor_ads",
   "ai_runs>launch_jobs",
   "broadcast_recipients>broadcasts",
   "broadcast_recipients>contacts",
@@ -1033,6 +1119,10 @@
   "clips>looks",
   "clips>product_images",
   "clips>products",
+  "competitor_ads>competitors",
+  "competitor_catalogue>competitors",
+  "competitor_categories>categories",
+  "competitor_categories>competitors",
   "competitor_notes>competitors",
   "competitor_scans>competitors",
   "competitor_terms>competitor_scans",
@@ -1098,6 +1188,6 @@
   "tasks>products",
   "tasks>profiles"
  ],
- "taken_at": "2026-12-14",
+ "taken_at": "2026-12-15",
  "taken_on": null
 }

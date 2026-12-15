@@ -236,7 +236,7 @@ export default function Studio() {
                   Draft updated beside this.</div>}
               </div>))}
             {busy === 'thinking' && (
-              <div className="chat agent"><div className="chat-who">Campaign lead</div>
+              <div className="chat"><div className="chat-who">Campaign lead</div>
                 <div className="chat-body muted">
                   {search ? 'Reading your workspace and checking what is on…' : 'Thinking…'}
                 </div></div>)}

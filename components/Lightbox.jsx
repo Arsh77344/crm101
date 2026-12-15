@@ -42,7 +42,7 @@ export function LightboxProvider({ children }) {
           aria-label="Product image viewer">
           <button className="lb-x" onClick={close} aria-label="Close">×</button>
           {many && (
-            <button className="lb-nav lb-prev" aria-label="Previous image"
+            <button className="lb-nav" aria-label="Previous image"
               onClick={(e) => { e.stopPropagation(); step(-1); }}>‹</button>)}
           <figure className="lb-fig" onClick={(e) => e.stopPropagation()}>
             <img src={cur.public_url} alt={cur.image_role || ''} />
@@ -53,7 +53,7 @@ export function LightboxProvider({ children }) {
             </figcaption>
           </figure>
           {many && (
-            <button className="lb-nav lb-next" aria-label="Next image"
+            <button className="lb-nav" aria-label="Next image"
               onClick={(e) => { e.stopPropagation(); step(1); }}>›</button>)}
         </div>)}
     </Ctx.Provider>
