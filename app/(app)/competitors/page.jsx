@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { useQuery, insertRow, updateRow } from '@/lib/db';
+import { useQuery, insertRow, updateRow, removeWhere } from '@/lib/db';
 import { runCompetitorScan } from '@/lib/assist';
 import { Page, Badge, Empty, Loading, ErrorNote, when } from '@/components/ui';
 
@@ -34,6 +34,8 @@ export default function Competitors() {
   const [err, setErr] = useState('');
   const [said, setSaid] = useState(null);
   const [adding, setAdding] = useState(false);
+  const [edit, setEdit] = useState(null);     // the competitor being edited
+  const [pick, setPick] = useState([]);       // category ids for the one being added
   const [note, setNote] = useState({ kind: 'Ad', body: '', source_url: '' });
   const [draft, setDraft] = useState({ name: '', site: '', tier: 'Rival' });
   const [ad, setAd] = useState({ headline: '', body: '', cta: '', hook: 'Outcome',
@@ -132,13 +134,46 @@ export default function Competitors() {
     try {
       const made = await insertRow('competitors', draft);
       const id = made?.competitor_id;
-      // A competitor added while a category is selected belongs to it. Added
-      // from All, it belongs to none until someone says so.
-      if (id && catId) await insertRow('competitor_categories', { competitor_id: id, category_id: catId });
+      // Filed under every category ticked. Without this a competitor added from
+      // All belongs to no category, so it disappears the moment you filter --
+      // which looks exactly like the save having failed.
+      for (const cid of pick) {
+        await insertRow('competitor_categories', { competitor_id: id, category_id: cid });
+      }
       setDraft({ name: '', site: '', tier: 'Rival' });
+      setPick(catId ? [catId] : []);
       setAdding(false); setSaid(Date.now());
     } catch (e) { setErr(e?.message || 'That competitor could not be added.'); }
     finally { setBusy(''); }
+  }
+
+  // Change a competitor: its details, and which categories it sells in.
+  async function saveEdit() {
+    if (!edit?.name?.trim()) return;
+    setErr(''); setBusy('edit');
+    try {
+      await updateRow('competitors', 'competitor_id', edit.competitor_id, {
+        name: edit.name.trim(),
+        site: edit.site?.trim() || null,
+        tier: edit.tier,
+        positioning: edit.positioning || null,
+        why_watch: edit.why_watch || null,
+      });
+      const had = links.filter((l) => l.competitor_id === edit.competitor_id).map((l) => l.category_id);
+      const want = edit.cats || [];
+      for (const cid of want.filter((c) => !had.includes(c))) {
+        await insertRow('competitor_categories', { competitor_id: edit.competitor_id, category_id: cid });
+      }
+      for (const cid of had.filter((c) => !want.includes(c))) {
+        await removeWhere('competitor_categories', { competitor_id: edit.competitor_id, category_id: cid });
+      }
+      setEdit(null); setSaid(Date.now());
+    } catch (e) { setErr(e?.message || 'That change could not be saved.'); }
+    finally { setBusy(''); }
+  }
+
+  function startEdit(c) {
+    setEdit({ ...c, cats: links.filter((l) => l.competitor_id === c.competitor_id).map((l) => l.category_id) });
   }
 
   async function addNote() {
@@ -218,7 +253,7 @@ export default function Competitors() {
       title="Competitors"
       sub={`${shown.length} watched${cat ? ` in ${cat}` : ''} · ${catAds.length} ads recorded · ${evergreens} running 90 days or more`}
       actions={
-        <button className="btn" onClick={() => setAdding((v) => !v)} disabled={working}>
+        <button className="btn" onClick={() => { setPick(catId ? [catId] : []); setAdding((v) => !v); }} disabled={working}>
           {adding ? 'Cancel' : 'Add a competitor'}
         </button>
       }
@@ -257,11 +292,30 @@ export default function Competitors() {
                 {TIERS.map((t) => <option key={t}>{t}</option>)}
               </select></label>
           </div>
-          <div className="row" style={{ marginTop: 10 }}>
+          {/* Ticked here, not inferred from whatever filter happens to be open.
+              A competitor filed under no category vanishes the moment you pick
+              one, which looks exactly like the save having failed. */}
+          <div className="row" style={{ gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
+            <span className="muted" style={{ fontSize: 12, alignSelf: 'center' }}>Sells in</span>
+            {cats.map((k) => (
+              <button key={k.category_id} type="button" disabled={working}
+                className={`chip ${pick.includes(k.category_id) ? 'on' : ''}`}
+                onClick={() => setPick((v) => v.includes(k.category_id)
+                  ? v.filter((x) => x !== k.category_id) : [...v, k.category_id])}>
+                {k.name}
+              </button>
+            ))}
+          </div>
+          <div className="row" style={{ marginTop: 10, gap: 10, alignItems: 'center' }}>
             <button className="btn btn-primary" onClick={addCompetitor}
               disabled={working || !draft.name.trim()}>
-              {busy === 'add' ? 'Adding…' : cat ? `Add to ${cat}` : 'Add'}
+              {busy === 'add' ? 'Adding…' : 'Add'}
             </button>
+            {pick.length === 0 && (
+              <span className="muted" style={{ fontSize: 12 }}>
+                No category ticked — they will only show under All.
+              </span>
+            )}
           </div>
         </div>
       )}
@@ -413,18 +467,74 @@ export default function Competitors() {
                   <div className="card" style={{ marginTop: 14 }}>
                     {section === 'Overview' && (
                       <div className="card-body">
-                        {who.positioning && <p>{who.positioning}</p>}
-                        {who.why_watch && <p className="muted">{who.why_watch}</p>}
-                        <div className="row" style={{ gap: 12, marginTop: 8, fontSize: 12 }}>
-                          {who.site
-                            ? <a className="link" href={who.site} target="_blank" rel="noreferrer noopener">{who.site}</a>
-                            : <span className="muted">No website recorded — add one before scanning.</span>}
-                          {who.source_url && (
-                            <a className="link" href={who.source_url} target="_blank" rel="noreferrer noopener">
-                              where this came from
-                            </a>
-                          )}
-                        </div>
+                        {edit && edit.competitor_id === who.competitor_id ? (
+                          <>
+                            <div className="form-grid">
+                              <label className="field">Name
+                                <input value={edit.name || ''} disabled={working}
+                                  onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></label>
+                              <label className="field">Website
+                                <input value={edit.site || ''} placeholder="https://" disabled={working}
+                                  onChange={(e) => setEdit({ ...edit, site: e.target.value })} /></label>
+                              <label className="field">Tier
+                                <select value={edit.tier} disabled={working}
+                                  onChange={(e) => setEdit({ ...edit, tier: e.target.value })}>
+                                  {TIERS.map((t) => <option key={t}>{t}</option>)}
+                                </select></label>
+                            </div>
+                            <label className="field" style={{ marginTop: 10 }}>What they claim
+                              <input value={edit.positioning || ''} disabled={working}
+                                onChange={(e) => setEdit({ ...edit, positioning: e.target.value })} /></label>
+                            <label className="field" style={{ marginTop: 10 }}>Why you are watching them
+                              <input value={edit.why_watch || ''} disabled={working}
+                                onChange={(e) => setEdit({ ...edit, why_watch: e.target.value })} /></label>
+                            <div className="row" style={{ gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
+                              <span className="muted" style={{ fontSize: 12, alignSelf: 'center' }}>Sells in</span>
+                              {cats.map((k) => (
+                                <button key={k.category_id} type="button" disabled={working}
+                                  className={`chip ${(edit.cats || []).includes(k.category_id) ? 'on' : ''}`}
+                                  onClick={() => setEdit({ ...edit, cats: (edit.cats || []).includes(k.category_id)
+                                    ? edit.cats.filter((x) => x !== k.category_id)
+                                    : [...(edit.cats || []), k.category_id] })}>
+                                  {k.name}
+                                </button>
+                              ))}
+                            </div>
+                            <div className="row" style={{ gap: 8, marginTop: 12 }}>
+                              <button className="btn btn-primary" onClick={saveEdit}
+                                disabled={working || !edit.name?.trim()}>
+                                {busy === 'edit' ? 'Saving…' : 'Save'}
+                              </button>
+                              <button className="btn btn-ghost" onClick={() => setEdit(null)}
+                                disabled={working}>Cancel</button>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            {who.positioning && <p>{who.positioning}</p>}
+                            {who.why_watch && <p className="muted">{who.why_watch}</p>}
+                            <div className="row" style={{ gap: 12, marginTop: 8, fontSize: 12,
+                                                          alignItems: 'center', flexWrap: 'wrap' }}>
+                              {who.site
+                                ? <a className="link" href={who.site} target="_blank" rel="noreferrer noopener">{who.site}</a>
+                                : <span className="muted">No website recorded — add one before scanning.</span>}
+                              {who.source_url && (
+                                <a className="link" href={who.source_url} target="_blank" rel="noreferrer noopener">
+                                  where this came from
+                                </a>
+                              )}
+                              <span className="muted">
+                                {cats.filter((k) => links.some((l) => l.competitor_id === who.competitor_id
+                                  && l.category_id === k.category_id)).map((k) => k.name).join(', ') || 'no category'}
+                              </span>
+                            </div>
+                            <div className="row" style={{ marginTop: 12 }}>
+                              <button className="btn" onClick={() => startEdit(who)} disabled={working}>
+                                Edit
+                              </button>
+                            </div>
+                          </>
+                        )}
                       </div>
                     )}
 

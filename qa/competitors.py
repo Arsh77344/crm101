@@ -270,6 +270,40 @@ def run():
         if "Still up" not in t:
             bad.append("there is no way to mark an ad still running, so no duration can build")
 
+        # 7. Adding one yourself. The category ticks are the point: a
+        # competitor filed under nothing disappears the moment you filter, and
+        # that looks exactly like the save having failed rather than like a
+        # competitor with no category.
+        page.get_by_role("button", name="Add a competitor").first.click()
+        page.wait_for_timeout(500)
+        t = page.inner_text("body")
+        if "Sells in" not in t:
+            bad.append("the add form does not let you choose categories")
+        # Opened from All, nothing is pre-ticked, and the form has to say so.
+        if "only show under All" not in t:
+            bad.append("the add form does not warn that an unfiled competitor "
+                       "will not appear under any category")
+        page.get_by_role("button", name="Cancel").first.click()
+        page.wait_for_timeout(400)
+
+        # 8. Editing one. Without this there is no way to fill in a missing
+        # website, which is the single most common thing a new row needs.
+        page.get_by_text("Suta", exact=True).first.click()
+        page.wait_for_timeout(600)
+        if "no category" in page.inner_text("body") and "Clothing" not in page.inner_text("body"):
+            bad.append("a competitor's categories are not shown on its overview")
+        ed = page.get_by_role("button", name="Edit")
+        if not ed.count():
+            bad.append("there is no way to edit a competitor")
+        else:
+            ed.first.click()
+            page.wait_for_timeout(500)
+            vals = page.eval_on_selector_all(".content input", "e => e.map(x => x.value)")
+            if "Suta" not in vals:
+                bad.append(f"the edit form is not filled in with the current values: {vals[:4]}")
+            if not page.get_by_role("button", name="Save").count():
+                bad.append("the edit form has no Save")
+
         if errs:
             bad.append("page errors: " + "; ".join(errs[:3]))
         ctx.unroute_all(behavior="ignoreErrors")
