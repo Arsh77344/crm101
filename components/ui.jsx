@@ -46,6 +46,9 @@ const TONE = {
   New: '', Testing: 'b-blue', Winner: 'b-accent', Gold: 'b-amber', Evergreen: 'b-green',
   Ad: 'b-amber', Press: 'b-blue', Stockist: 'b-blue',
   Launch: '', Price: '', Social: '', Other: '',
+  // A batch, and a job inside one. Queued and Running are plain and blue:
+  // neither is a problem, and neither is finished.
+  Queued: '', Running: 'b-blue', Paused: 'b-amber',
   Lost: 'b-red', Failed: 'b-red', Error: 'b-red', OptedOut: 'b-red', DoNotContact: 'b-red',
   Cancelled: 'b-red', RTO: 'b-red', Refunded: 'b-red', Rejected: 'b-red', Archived: '', Disconnected: '',
 };

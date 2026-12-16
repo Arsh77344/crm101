@@ -99,6 +99,18 @@
    "run_count",
    "created_at"
   ],
+  "batch_progress": [
+   "batch_id",
+   "title",
+   "state",
+   "held_reason",
+   "created_at",
+   "jobs",
+   "done",
+   "failed",
+   "running",
+   "queued"
+  ],
   "brand_balances": [
    "brand_id",
    "name",
@@ -622,6 +634,15 @@
    "note",
    "created_at"
   ],
+  "launch_batches": [
+   "batch_id",
+   "title",
+   "look_ids",
+   "state",
+   "held_reason",
+   "created_at",
+   "created_by"
+  ],
   "launch_jobs": [
    "job_id",
    "product_id",
@@ -643,7 +664,14 @@
    "price_high",
    "price_research",
    "last_error",
-   "updated_at"
+   "updated_at",
+   "batch_id",
+   "queue_state",
+   "position",
+   "look_id",
+   "folder_name",
+   "attempts",
+   "claimed_at"
   ],
   "line_margin": [
    "order_item_id",
@@ -1142,6 +1170,8 @@
   "journey_events>contacts",
   "journey_events>orders",
   "journey_events>products",
+  "launch_jobs>launch_batches",
+  "launch_jobs>looks",
   "launch_jobs>products",
   "link_clicks>contacts",
   "link_clicks>links",
@@ -1188,6 +1218,6 @@
   "tasks>products",
   "tasks>profiles"
  ],
- "taken_at": "2026-12-15",
+ "taken_at": "2026-12-16",
  "taken_on": null
 }

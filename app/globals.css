@@ -434,6 +434,11 @@ option{background:var(--panel);color:var(--ink)}
 /* The chart tooltip. It sets left/top inline, so without a position it was
    laid out in normal flow and appeared under the chart instead of at the
    cursor -- the inline coordinates were simply ignored. */
+/* Where folders are dropped. A dashed edge is the one convention people
+   already read as "put something here". */
+.dropzone{border:1.5px dashed var(--line-strong,var(--line));background:transparent}
+.dropzone:hover{border-color:var(--accent)}
+
 .chart-tip{position:absolute;transform:translate(-50%,calc(-100% - 8px));pointer-events:none;
   background:var(--ink);color:var(--panel);font-size:11.5px;line-height:1.4;
   padding:5px 8px;border-radius:var(--r-sm);white-space:nowrap;z-index:5;
