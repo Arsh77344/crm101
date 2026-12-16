@@ -1,4 +1,5 @@
 'use client';
+import { MarketView, BrandView } from '@/components/CompetitorMetrics';
 import { destination, link, localDay, requireData, summarize, website } from '@/lib/competitorReview.mjs';
 import { useState, useRef } from 'react';
 import { useQuery, insertRow, updateRow, removeWhere } from '@/lib/db';
@@ -22,12 +23,13 @@ const SECTIONS = ['Overview', 'Their page', 'Their ads', 'Catalogue', 'Observati
 // What each tier means, written out. The word alone invites the wrong reading:
 // 'Reference' looks like a lesser rival rather than a different relationship.
 const TIER_MEANS = {
-  Rival: 'Same claim, same buyer. Their moves are yours to answer.',
-  Reference: 'Further up the market. Studied, not answered.',
-  Volume: 'Below you on price, far above you on reach. They own the search terms.',
+  Rival: 'Direct competitor for the same customers. Compare offers and messaging.',
+  Reference: 'Higher-priced brand. Look for ideas in presentation and positioning.',
+  Volume: 'Mass-market brand. Compare pricing, distribution and reach.',
 };
 
 export default function Competitors() {
+  const [query, setQuery] = useState('');
   const [cat, setCat] = useState('');          // '' is All
   const [sel, setSel] = useState(null);
   const [section, setSection] = useState('Overview');
@@ -72,6 +74,19 @@ export default function Competitors() {
   const catId = cats.find((k) => k.slug === cat)?.category_id || null;
   const inCat = (id) => !catId || links.some((l) => l.competitor_id === id && l.category_id === catId);
   const shown = all.filter((c) => inCat(c.competitor_id));
+  const results = shown.filter(c => c.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const activity = useQuery(async c => {
+    const rows = [];
+    const since = new Date(Date.now() - 30 * 86400000).toISOString();
+    for (let offset=0; ; offset+=500) {
+      const part = await c.from('competitor_scans').select('competitor_id,fetched_at')
+        .is('error',null).gte('fetched_at',since).order('fetched_at',{ascending:false})
+        .order('scan_id').range(offset,offset+499);
+      requireData(part);
+      rows.push(...part.data);
+      if (part.data.length < 500) return rows;
+    }
+  }, [said]);
   const who = shown.find((c) => c.competitor_id === sel) || null;
 
   // The category roll-up: what is working across everyone in this category.
@@ -197,7 +212,7 @@ export default function Competitors() {
       setAdding(false);
       setDraft({ name:'', site:'', tier:'Rival' });
       if (!pick.includes(catId)) setCat('');
-      choose(id);
+      setQuery(''); choose(id);
       for (const cid of pick) {
         await insertRow('competitor_categories', { competitor_id: id, category_id: cid });
       }
@@ -314,7 +329,7 @@ export default function Competitors() {
       title="Competitors"
       sub={`${shown.length} watched${cat ? ` in ${cat}` : ''} · ${catAds.length} ads recorded · ${evergreens} running 90 days or more`}
       actions={
-        <button className="btn" onClick={() => { setPick(catId ? [catId] : []); setAdding((v) => !v); }} disabled={working}>
+        <button className="btn btn-primary" onClick={() => { setPick(catId ? [catId] : []); setAdding((v) => !v); }} disabled={working}>
           {adding ? 'Cancel' : 'Add a competitor'}
         </button>
       }
@@ -325,12 +340,12 @@ export default function Competitors() {
           things, so this drives the whole page rather than filtering a table. */}
       <div className="row" style={{ gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
         <button className={`chip ${cat === '' ? 'on' : ''}`}
-          onClick={() => { setCat(''); choose(null); setAdding(false); }}>All</button>
+          onClick={() => { setCat(''); choose(null); setAdding(false); setQuery(''); }}>All</button>
         {cats.map((k) => (
           <button key={k.category_id} className={`chip ${cat === k.slug ? 'on' : ''}`}
-            onClick={() => { setCat(k.slug); choose(null); setAdding(false); }}>
+            onClick={() => { setCat(k.slug); choose(null); setAdding(false); setQuery(''); }}>
             {k.name}
-            <span className="muted" style={{ marginLeft: 6, fontSize: 10 }}>
+            <span className="muted" style={{ marginLeft: 6, fontSize: 12, color: 'inherit' }}>
               {all.filter((c) => links.some((l) =>
                 l.competitor_id === c.competitor_id && l.category_id === k.category_id)).length}
             </span>
@@ -383,16 +398,21 @@ export default function Competitors() {
 
       {q.loading ? <Loading /> : q.error ? <button className="btn" onClick={q.reload}>Retry competitors</button> : (
         <div className="grid competitor-grid" style={{ gap:14 }}>
-          <style>{'.competitor-grid{grid-template-columns:minmax(200px,26%) minmax(0,1fr)}@media(max-width:850px){.competitor-grid{grid-template-columns:minmax(0,1fr)}.competitor-grid>div:first-of-type{max-height:230px;overflow:auto}}'}</style>
           {/* alignSelf keeps the list the height of its own contents. Left to
               stretch, a grid item matches the tallest column, so three brands
               produced a half-empty card the height of the whole roll-up. */}
-          <div className="card" style={{ padding: 0, alignSelf: 'start' }}>
+          <div className="card brand-directory">
+            <div className="stack" style={{padding:12,gap:9}}>
+              <input aria-label="Find a competitor" type="search" placeholder="Find a competitor" value={query} onChange={e=>setQuery(e.target.value)} />
+              <button type="button" className={`chip ${!who?'on':''}`} aria-pressed={!who} onClick={()=>{setQuery('');choose(null);}}>Category overview</button>
+            </div>
+            <div className="brand-list">
             {shown.length === 0 ? (
               <Empty title="Nobody here yet"
                 hint={cat ? `No competitor is filed under ${cat}.` : 'Add a competitor to start.'} />
-            ) : shown.map((c) => (
+            ) : !results.length ? <div className="card-body">No matching brands. Clear the search or change category.</div> : results.map((c) => (
               <button key={c.competitor_id}
+                aria-pressed={sel === c.competitor_id}
                 onClick={() => { choose(c.competitor_id); }}
                 className={`thread-row ${sel === c.competitor_id ? 'on' : ''}`}>
                 <div className="thread-name">{c.name}</div>
@@ -402,35 +422,26 @@ export default function Competitors() {
                 </div>
               </button>
             ))}
+            </div>
           </div>
 
-          <div style={{minWidth:0, overflowWrap:'anywhere'}}>
+          <div aria-label="Competitor details" role="region" style={{minWidth:0, overflowWrap:'anywhere'}}>
             {!who ? (
               /* Nothing selected: the category itself is the subject. */
               roll.loading ? <Loading /> : roll.error ? <button className="btn" onClick={roll.reload}>Retry ad summary</button> : (
                 <>
-                  <div className="card">
-                    <div className="card-head">
-                      <h3>What is working in {cat || 'every category'}</h3>
-                    </div>
-                    <div className="card-body">
-                      <p className="muted">
-                        You cannot see their spend, their clicks or their conversions. You can see
-                        how long an ad has been running, and nobody pays to keep an ad up for
-                        ninety days by accident — so time on air is the best public signal that an
-                        ad might be working. Duration alone cannot establish sales or profitability.
-                      </p>
-                      {catAds.length === 0 && (
-                        <Empty title="No ads recorded yet"
-                          hint="Open a competitor and record what they are running. Each one has to be seen again to build up a duration." />
-                      )}
-                    </div>
-                  </div>
-
+                  {activity.error && <ErrorNote error={'Scan history unavailable. ' + activity.error} />}
+                  <MarketView brands={shown} categories={cats} links={links} ads={catAds}
+                    records={activity.data} select={choose}/>
+                  {catAds.length === 0 && <div className="card signal-block" style={{marginTop:14}}>
+                    <h3>Ad tracking</h3>
+                    <div className="muted">Choose a brand and open Their ads to record an ad. Repeat observations reveal how long it stays visible.</div>
+                  </div>}
                   {catAds.length > 0 && (
                     <>
                       <div className="card" style={{ marginTop: 14 }}>
                         <div className="card-head"><h3>Lasting the longest</h3></div>
+                        <div className="card-body muted">An ad may run for ninety days by accident or by design. Compare how long it stays visible, then test the idea with your own audience.</div>
                         <div className="t-wrap">
                           <table className="table">
                             <thead><tr>
@@ -458,15 +469,14 @@ export default function Competitors() {
                           <div className="card-head"><h3>Which hooks are crowded</h3></div>
                           <div className="card-body">
                             <p className="muted">
-                              A hook nobody is running is white space. A hook everybody is running
-                              is a thing to sharpen or avoid.
+                              Each bar counts recorded ads by opening message. A low count suggests an angle to test.
                             </p>
-                            {hookCount.map((h) => (
+                            {hookCount.map((h,i) => (
                               <div key={h.hook} className="row"
                                 style={{ gap: 10, alignItems: 'center', marginTop: 6 }}>
                                 <span style={{ width: 96, fontSize: 12 }}>{h.hook}</span>
                                 <div className="bar" style={{ flex: 1 }}>
-                                  <span style={{ width: `${(h.n / mostHooks) * 100}%` }} />
+                                  <span style={{ background:'var(--plot-'+(i+1)+')', width: `${(h.n / mostHooks) * 100}%` }} />
                                 </div>
                                 <span className="num mono" style={{ width: 24, fontSize: 12 }}>{h.n}</span>
                               </div>
@@ -519,7 +529,7 @@ export default function Competitors() {
                     <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                       {SECTIONS.map((s) => (
                         <button key={s} className={`chip ${section === s ? 'on' : ''}`}
-                          onClick={() => setSection(s)}>{s}</button>
+                          aria-pressed={section === s} onClick={() => setSection(s)}>{s}</button>
                       ))}
                     </div>
                   </div>
@@ -527,38 +537,6 @@ export default function Competitors() {
 
                 {d.error ? <button className="btn" onClick={d.reload}>Retry details</button> : d.loading || !detail ? <Loading /> : (
                   <div className="card" style={{ marginTop: 14 }}>
-                    {['Overview','Their page'].includes(section) && (
-                      <div className="card-body stack" style={{gap:10,borderBottom:'1px solid var(--line)'}}>
-                        <div className="row wrap" style={{justifyContent:'space-between',gap:10}}>
-                          <h3>AI insights</h3>
-                          <button className="btn btn-primary btn-sm" onClick={analyze} disabled={working || !last}>
-                            {busy === 'analysis' ? 'Analysing…' : report ? 'Regenerate insights' : 'Generate insights'}
-                          </button>
-                        </div>
-                        {summary.map(line => <div className="small" key={line}>{line}</div>)}
-                        {last ? <div className="muted small">
-                          Based on the last successful scan · {when(last.fetched_at,true)} ·{' '}
-                          <a className="link" href={link(last.url)} rel="noreferrer noopener" target="_blank">{last.url}</a>
-                          <p>Generation sends page excerpts, terms and up to five recorded ad headlines to your configured AI provider. Usage charges may apply.</p>
-                        </div> : <p>{who.site ? 'Read their site successfully to unlock recommendations.' : 'Add a website in Edit to start.'}</p>}
-                        {report && <>
-                          {report.items.map((x,i) => (
-                            <article key={i} className="note plain stack" style={{gap:6}}>
-                              <strong>{i+1}. {x.finding}</strong>
-                              <div className="small muted">Evidence · {x.evidence}</div>
-                              <div><strong>Test</strong> · {x.test}</div>
-                              <div><strong>Measure</strong> · {x.metric}</div>
-                            </article>
-                          ))}
-                          <div className="row wrap" style={{gap:8}}>
-                            <button className="btn btn-sm" disabled={working || saved[last.scan_id]} onClick={saveReport}>
-                              {saved[last.scan_id] ? 'Saved in Observations' : 'Save to Observations'}
-                            </button>
-                            <span className="small muted">{report.model} · Review before acting. Unsaved reports clear on refresh.</span>
-                          </div>
-                        </>}
-                      </div>
-                    )}
                     {section === 'Overview' && (
                       <div className="card-body">
                         {edit && edit.competitor_id === who.competitor_id ? (
@@ -605,8 +583,10 @@ export default function Competitors() {
                           </>
                         ) : (
                           <>
-                            {who.positioning && <p>{who.positioning}</p>}
-                            {who.why_watch && <p className="muted">{who.why_watch}</p>}
+                            <div className="signal-pair">
+                              <div><h4>Brand positioning</h4><p>{who.positioning || 'Add what this brand promises buyers.'}</p></div>
+                              <div><h4>Why we watch them</h4><p>{who.why_watch || 'Add what you want to learn from this brand.'}</p></div>
+                            </div>
                             <div className="row" style={{ gap: 12, marginTop: 8, fontSize: 12,
                                                           alignItems: 'center', flexWrap: 'wrap' }}>
                               {who.site
@@ -614,7 +594,7 @@ export default function Competitors() {
                                 : <span className="muted">No website recorded — add one before scanning.</span>}
                               {who.source_url && (
                                 <a className="link" href={link(who.source_url)} target="_blank" rel="noreferrer noopener">
-                                  where this came from
+                                  View source
                                 </a>
                               )}
                               <span className="muted">
@@ -632,6 +612,41 @@ export default function Competitors() {
                       </div>
                     )}
 
+                    {['Overview','Their page'].includes(section) && (
+                      <BrandView scans={scans} last={last} ads={theirAds} terms={terms} craft={craft} catalogue={catalogue}/>
+                    )}
+                    {['Overview','Their page'].includes(section) && (
+                      <div className="card-body stack" style={{gap:10,borderBottom:'1px solid var(--line)'}}>
+                        <div className="row wrap" style={{justifyContent:'space-between',gap:10}}>
+                          <h3>AI insights</h3>
+                          <button className="btn btn-primary btn-sm" onClick={analyze} disabled={working || !last}>
+                            {busy === 'analysis' ? 'Analysing…' : report ? 'Regenerate insights' : 'Generate insights'}
+                          </button>
+                        </div>
+                        {summary.map(line => <div className="small" key={line} style={{maxWidth:'75ch'}}>{line}</div>)}
+                        {last ? <div className="muted small">
+                          Based on the last successful scan · {when(last.fetched_at,true)} ·{' '}
+                          <a className="link" href={link(last.url)} rel="noreferrer noopener" target="_blank">{last.url}</a>
+                          <p>Generation sends page excerpts, terms and up to five recorded ad headlines to your configured AI provider. Usage charges may apply.</p>
+                        </div> : <p>{who.site ? 'Read their site successfully to unlock recommendations.' : 'Add a website in Edit to start.'}</p>}
+                        {report && <>
+                          {report.items.map((x,i) => (
+                            <article key={i} className="note plain stack" style={{gap:6}}>
+                              <strong>{i+1}. {x.finding}</strong>
+                              <div className="small muted">Evidence · {x.evidence}</div>
+                              <div><strong>Test</strong> · {x.test}</div>
+                              <div><strong>Measure</strong> · {x.metric}</div>
+                            </article>
+                          ))}
+                          <div className="row wrap" style={{gap:8}}>
+                            <button className="btn btn-sm" disabled={working || saved[last.scan_id]} onClick={saveReport}>
+                              {saved[last.scan_id] ? 'Saved in Observations' : 'Save to Observations'}
+                            </button>
+                            <span className="small muted">{report.model} · Review before acting. Unsaved reports clear on refresh.</span>
+                          </div>
+                        </>}
+                      </div>
+                    )}
                     {section === 'Their page' && (
                       <div className="card-body">
                         {scans.length === 0 ? (
@@ -837,7 +852,7 @@ export default function Competitors() {
                               {NOTE_KINDS.map((k) => <option key={k}>{k}</option>)}
                             </select></label>
                           <label className="field">What you saw
-                            <input value={note.body} disabled={working}
+                            <textarea rows={3} value={note.body} disabled={working}
                               onChange={(e) => setNote({ ...note, body: e.target.value })} /></label>
                           <label className="field">Link
                             <input value={note.source_url} placeholder="https://" disabled={working}
@@ -860,7 +875,7 @@ export default function Competitors() {
                                   <tr key={n.note_id}>
                                     <td><Badge>{n.kind}</Badge></td>
                                     <td className="muted">{when(n.observed_on)}</td>
-                                    <td>{n.body}{' '}
+                                    <td style={{whiteSpace:'pre-wrap',lineHeight:1.65}}>{n.body}{' '}
                                       {n.source_url && (
                                         <a className="link" href={link(n.source_url)} target="_blank"
                                           rel="noreferrer noopener">link</a>
