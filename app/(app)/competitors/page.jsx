@@ -1,5 +1,6 @@
 'use client';
-import { useState } from 'react';
+import { destination, link, localDay, requireData, summarize, website } from '@/lib/competitorReview.mjs';
+import { useState, useRef } from 'react';
 import { useQuery, insertRow, updateRow, removeWhere } from '@/lib/db';
 import { runCompetitorScan } from '@/lib/assist';
 import { Page, Badge, Empty, Loading, ErrorNote, when } from '@/components/ui';
@@ -41,6 +42,16 @@ export default function Competitors() {
   const [ad, setAd] = useState({ headline: '', body: '', cta: '', hook: 'Outcome',
                                  display_format: 'IMAGE', landing_url: '', first_seen: '' });
 
+  const [reports, setReports] = useState({});
+  const [saved, setSaved] = useState({});
+  const [limit, setLimit] = useState(40);
+  const selection = useRef(null);
+  function choose(id) {
+    selection.current = id;
+    setSel(id); setSection('Overview'); setEdit(null); setErr(''); setLimit(40);
+    setNote({kind:'Ad', body:'', source_url:''});
+    setAd({headline:'',body:'',cta:'',hook:'Outcome',display_format:'IMAGE',landing_url:'',first_seen:''});
+  }
   const working = busy !== '';
 
   // Who is being watched, and in which categories.
@@ -50,6 +61,7 @@ export default function Competitors() {
       c.from('categories').select('*').eq('active', true).order('sort_order'),
       c.from('competitor_categories').select('*'),
     ]);
+    requireData(who, cats, links);
     return { who: who.data || [], cats: cats.data || [], links: links.data || [] };
   }, [said]);
 
@@ -60,7 +72,7 @@ export default function Competitors() {
   const catId = cats.find((k) => k.slug === cat)?.category_id || null;
   const inCat = (id) => !catId || links.some((l) => l.competitor_id === id && l.category_id === catId);
   const shown = all.filter((c) => inCat(c.competitor_id));
-  const who = all.find((c) => c.competitor_id === sel) || null;
+  const who = shown.find((c) => c.competitor_id === sel) || null;
 
   // The category roll-up: what is working across everyone in this category.
   // This is the view the whole tab exists for -- a per-competitor page tells you
@@ -68,16 +80,17 @@ export default function Competitors() {
   const roll = useQuery(async (c) => {
     const ids = shown.map((x) => x.competitor_id);
     if (!ids.length) return { ads: [], offers: [] };
-    const { data } = await c.from('ad_performance').select('*')
+    const { data, error } = await c.from('ad_performance').select('*')
       .in('competitor_id', ids).order('first_seen');
+    if (error) throw error;
     const ads = data || [];
-    const offers = {};
+    const offers = Object.create(null);
     ads.forEach((a) => {
       if (!a.landing_canonical) return;
       offers[a.landing_canonical] = (offers[a.landing_canonical] || 0) + 1;
     });
     return { ads, offers: Object.entries(offers).sort((x, y) => y[1] - x[1]).slice(0, 8) };
-  }, [cat, said, shown.length]);
+  }, [cat, said, shown.map(x => x.competitor_id).join('|')]);
 
   const catAds = roll.data?.ads || [];
   const offers = roll.data?.offers || [];
@@ -98,52 +111,100 @@ export default function Competitors() {
       c.from('competitor_catalogue').select('*').eq('competitor_id', sel)
         .order('lastmod', { ascending: false }).limit(200),
     ]);
-    const last = (scans.data || []).find((s) => !s.error) || null;
+    requireData(scans, notes, ads, cat);
+    let last = (scans.data || []).find((s) => !s.error) || null;
+    if (!last && scans.data?.length === 10) {
+      const prior = await c.from('competitor_scans').select('*').eq('competitor_id', sel)
+        .is('error', null).order('fetched_at', {ascending:false}).limit(1);
+      requireData(prior);
+      last = prior.data?.[0] || null;
+      if (last) scans.data.push(last);
+    }
     let terms = [];
     if (last) {
-      const { data } = await c.from('competitor_terms').select('*')
+      const { data, error } = await c.from('competitor_terms').select('*')
         .eq('scan_id', last.scan_id).order('craft', { ascending: false }).order('hits', { ascending: false });
+      if (error) throw error;
       terms = data || [];
     }
-    return { scans: scans.data || [], notes: notes.data || [], ads: ads.data || [],
+    return { id: sel, scans: scans.data || [], notes: notes.data || [], ads: ads.data || [],
              cat: cat.data || [], terms, last };
   }, [sel, said]);
 
-  const scans = d.data?.scans || [];
-  const notes = d.data?.notes || [];
-  const theirAds = d.data?.ads || [];
-  const catalogue = d.data?.cat || [];
-  const terms = d.data?.terms || [];
-  const last = d.data?.last || null;
+  const detail = d.data?.id === sel ? d.data : null;
+  const scans = detail?.scans || [];
+  const notes = detail?.notes || [];
+  const theirAds = detail?.ads || [];
+  const catalogue = detail?.cat || [];
+  const terms = detail?.terms || [];
+  const last = detail?.last || null;
   const craft = terms.filter((t) => t.craft);
   const targets = terms.filter((t) => ['title', 'meta', 'h1'].includes(t.placement));
+
+  const report = reports[last?.scan_id];
+  const summary = summarize(scans, theirAds, terms, catalogue);
+
+  async function analyze() {
+    if (!last || working) return;
+    setBusy('analysis'); setErr('');
+    try {
+      const result = await runCompetitorScan({action:'insights', analysis_competitor_id:sel, scan_id:last.scan_id});
+      if (result?.error) throw new Error(result.error);
+      if (result?.scan_id !== last.scan_id || !result?.items?.length)
+        throw new Error('Deploy the updated competitor-scan function to enable insights.');
+      setReports(prev => ({...prev, [last.scan_id]:result}));
+      setSaved(prev => ({...prev, [last.scan_id]:false}));
+    } catch (e) { if (selection.current === sel) setErr(/Which competitor/.test(e.message) ? 'Deploy the updated competitor-scan function to enable AI insights.' : e.message); }
+    finally { setBusy(''); }
+  }
+
+  async function saveReport() {
+    setBusy('save-report'); setErr('');
+    try {
+      const body = ['AI analysis · ' + last.fetched_at + ' · ' + report.model,
+        ...report.items.map(x => [x.finding, x.evidence, x.test, x.metric].join('\n'))].join('\n\n');
+      await insertRow('competitor_notes', {competitor_id:sel, kind:'Other', body, source_url:website(last.url)});
+      setSaved(prev => ({...prev, [last.scan_id]:true}));
+      setSaid(Date.now());
+    } catch (e) { if (selection.current === sel) setErr(e.message); }
+    finally { setBusy(''); }
+  }
 
   async function scan(c) {
     setErr(''); setBusy(c.competitor_id);
     try {
-      const r = await runCompetitorScan({ competitor_id: c.competitor_id });
-      if (r?.error) setErr(r.error);
-      setSaid(Date.now());
-    } catch (e) { setErr(e?.message || 'The scan could not be run.'); }
-    finally { setBusy(''); }
+      const r = await runCompetitorScan({ action:'scan', competitor_id: c.competitor_id });
+      if (selection.current === c.competitor_id) {
+        setSection('Their page');
+        if (r?.error) setErr(r.error);
+      }
+    } catch (e) { if (selection.current === c.competitor_id) setErr(e?.message || 'The scan could not be run.'); }
+    finally { setBusy(''); setSaid(Date.now()); }
   }
 
   async function addCompetitor() {
     if (!draft.name.trim()) return;
     setErr(''); setBusy('add');
+    let created = false;
     try {
-      const made = await insertRow('competitors', draft);
+      const made = await insertRow('competitors', {...draft, name:draft.name.trim(), site:website(draft.site)});
       const id = made?.competitor_id;
       // Filed under every category ticked. Without this a competitor added from
       // All belongs to no category, so it disappears the moment you filter --
       // which looks exactly like the save having failed.
+      if (!id) throw new Error('No competitor ID returned. Refresh before retrying.');
+      created = true;
+      setAdding(false);
+      setDraft({ name:'', site:'', tier:'Rival' });
+      if (!pick.includes(catId)) setCat('');
+      choose(id);
       for (const cid of pick) {
         await insertRow('competitor_categories', { competitor_id: id, category_id: cid });
       }
-      setDraft({ name: '', site: '', tier: 'Rival' });
       setPick(catId ? [catId] : []);
-      setAdding(false); setSaid(Date.now());
-    } catch (e) { setErr(e?.message || 'That competitor could not be added.'); }
+      setSaid(Date.now());
+    } catch (e) { if (created) { setCat(''); setSaid(Date.now()); setErr('Competitor saved. Open Edit to finish assigning categories. ' + e.message); }
+      else setErr(e?.message || 'That competitor could not be added.'); }
     finally { setBusy(''); }
   }
 
@@ -154,7 +215,7 @@ export default function Competitors() {
     try {
       await updateRow('competitors', 'competitor_id', edit.competitor_id, {
         name: edit.name.trim(),
-        site: edit.site?.trim() || null,
+        site: website(edit.site),
         tier: edit.tier,
         positioning: edit.positioning || null,
         why_watch: edit.why_watch || null,
@@ -167,8 +228,9 @@ export default function Competitors() {
       for (const cid of had.filter((c) => !want.includes(c))) {
         await removeWhere('competitor_categories', { competitor_id: edit.competitor_id, category_id: cid });
       }
+      if (catId && !want.includes(catId)) setCat('');
       setEdit(null); setSaid(Date.now());
-    } catch (e) { setErr(e?.message || 'That change could not be saved.'); }
+    } catch (e) { setSaid(Date.now()); setErr('Check saved details and categories before retrying. ' + e.message); }
     finally { setBusy(''); }
   }
 
@@ -180,7 +242,7 @@ export default function Competitors() {
     if (!note.body.trim() || !sel) return;
     setErr(''); setBusy('note');
     try {
-      await insertRow('competitor_notes', { competitor_id: sel, ...note });
+      await insertRow('competitor_notes', { competitor_id: sel, ...note, body:note.body.trim(), source_url:website(note.source_url) });
       setNote({ kind: note.kind, body: '', source_url: '' });
       setSaid(Date.now());
     } catch (e) { setErr(e?.message || 'The note could not be saved.'); }
@@ -195,27 +257,24 @@ export default function Competitors() {
       // place are one offer, however differently they are written. utm, fbclid
       // and the fragment all have to come off or the same offer splits into one
       // row per ad.
-      let canon = null;
-      if (ad.landing_url.trim()) {
-        try {
-          const u = new URL(ad.landing_url.trim());
-          u.hash = '';
-          [...u.searchParams.keys()]
-            .filter((k) => /^utm_|^fbclid$|^gclid$|^mc_/i.test(k))
-            .forEach((k) => u.searchParams.delete(k));
-          canon = u.toString().replace(/\/$/, '');
-        } catch { canon = ad.landing_url.trim(); }
-      }
+      const canon = destination(ad.landing_url);
+      const first = ad.first_seen || localDay();
+      if (first > localDay()) throw new Error('First seen cannot be in the future.');
       const made = await insertRow('competitor_ads', {
         competitor_id: sel, ...ad,
-        first_seen: ad.first_seen || new Date().toISOString().slice(0, 10),
-        landing_url: ad.landing_url.trim() || null,
+        first_seen:first, last_seen:first,
+        landing_url: website(ad.landing_url),
         landing_canonical: canon,
       });
       const id = made?.ad_id;
       // The ad and its first appearance are one event. Recording the ad without
       // one leaves a row that claims to be running with nothing behind it.
-      if (id) await insertRow('ad_appearances', { ad_id: id, seen_on: ad.first_seen || undefined });
+      if (id) {
+        try { await insertRow('ad_appearances', { ad_id:id, seen_on:first }); }
+        catch (e) {
+          if (e.code !== '23505') setErr('Ad saved, but its first observation failed. ' + e.message);
+        }
+      }
       setAd({ headline: '', body: '', cta: '', hook: ad.hook,
               display_format: ad.display_format, landing_url: '', first_seen: '' });
       setSaid(Date.now());
@@ -229,8 +288,10 @@ export default function Competitors() {
   async function seenToday(a) {
     setErr(''); setBusy(a.ad_id);
     try {
-      const today = new Date().toISOString().slice(0, 10);
-      await insertRow('ad_appearances', { ad_id: a.ad_id, seen_on: today });
+      const today = localDay();
+      if (a.last_seen === today && a.still_running && a.times_seen > 0) return;
+      try { await insertRow('ad_appearances', { ad_id: a.ad_id, seen_on: today }); }
+      catch (e) { if (e.code !== '23505') throw e; }
       await updateRow('competitor_ads', 'ad_id', a.ad_id, { last_seen: today, still_running: true });
       setSaid(Date.now());
     } catch (e) { setErr(e?.message || 'Could not record that.'); }
@@ -246,7 +307,7 @@ export default function Competitors() {
     finally { setBusy(''); }
   }
 
-  const evergreens = catAds.filter((a) => a.duration_days >= 90).length;
+  const evergreens = catAds.filter((a) => a.still_running && a.duration_days >= 90).length;
 
   return (
     <Page
@@ -264,10 +325,10 @@ export default function Competitors() {
           things, so this drives the whole page rather than filtering a table. */}
       <div className="row" style={{ gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
         <button className={`chip ${cat === '' ? 'on' : ''}`}
-          onClick={() => { setCat(''); setSel(null); }}>All</button>
+          onClick={() => { setCat(''); choose(null); setAdding(false); }}>All</button>
         {cats.map((k) => (
           <button key={k.category_id} className={`chip ${cat === k.slug ? 'on' : ''}`}
-            onClick={() => { setCat(k.slug); setSel(null); }}>
+            onClick={() => { setCat(k.slug); choose(null); setAdding(false); }}>
             {k.name}
             <span className="muted" style={{ marginLeft: 6, fontSize: 10 }}>
               {all.filter((c) => links.some((l) =>
@@ -320,8 +381,9 @@ export default function Competitors() {
         </div>
       )}
 
-      {q.loading ? <Loading /> : (
-        <div className="grid" style={{ gridTemplateColumns: '300px 1fr', gap: 14 }}>
+      {q.loading ? <Loading /> : q.error ? <button className="btn" onClick={q.reload}>Retry competitors</button> : (
+        <div className="grid competitor-grid" style={{ gap:14 }}>
+          <style>{'.competitor-grid{grid-template-columns:minmax(200px,26%) minmax(0,1fr)}@media(max-width:850px){.competitor-grid{grid-template-columns:minmax(0,1fr)}.competitor-grid>div:first-of-type{max-height:230px;overflow:auto}}'}</style>
           {/* alignSelf keeps the list the height of its own contents. Left to
               stretch, a grid item matches the tallest column, so three brands
               produced a half-empty card the height of the whole roll-up. */}
@@ -331,7 +393,7 @@ export default function Competitors() {
                 hint={cat ? `No competitor is filed under ${cat}.` : 'Add a competitor to start.'} />
             ) : shown.map((c) => (
               <button key={c.competitor_id}
-                onClick={() => { setSel(c.competitor_id); setSection('Overview'); }}
+                onClick={() => { choose(c.competitor_id); }}
                 className={`thread-row ${sel === c.competitor_id ? 'on' : ''}`}>
                 <div className="thread-name">{c.name}</div>
                 <div className="row" style={{ gap: 6, marginTop: 4 }}>
@@ -342,10 +404,10 @@ export default function Competitors() {
             ))}
           </div>
 
-          <div>
+          <div style={{minWidth:0, overflowWrap:'anywhere'}}>
             {!who ? (
               /* Nothing selected: the category itself is the subject. */
-              roll.loading ? <Loading /> : (
+              roll.loading ? <Loading /> : roll.error ? <button className="btn" onClick={roll.reload}>Retry ad summary</button> : (
                 <>
                   <div className="card">
                     <div className="card-head">
@@ -356,7 +418,7 @@ export default function Competitors() {
                         You cannot see their spend, their clicks or their conversions. You can see
                         how long an ad has been running, and nobody pays to keep an ad up for
                         ninety days by accident — so time on air is the best public signal that an
-                        ad works. Everything below is built on that one measurement.
+                        ad might be working. Duration alone cannot establish sales or profitability.
                       </p>
                       {catAds.length === 0 && (
                         <Empty title="No ads recorded yet"
@@ -417,14 +479,14 @@ export default function Competitors() {
                           <div className="card-body">
                             <p className="muted">
                               Ads grouped by destination, with tracking parameters stripped. The
-                              offer carrying the most ads is the one they are pushing hardest.
+                              counts reflect recorded ads, not spend or sales.
                             </p>
                             {offers.length === 0 ? (
                               <p className="muted">No landing pages recorded yet.</p>
                             ) : offers.map(([url, n]) => (
                               <div key={url} className="row"
                                 style={{ justifyContent: 'space-between', gap: 10, marginTop: 6 }}>
-                                <a className="link" href={url} target="_blank" rel="noreferrer noopener"
+                                <a className="link" href={link(url)} target="_blank" rel="noreferrer noopener"
                                   style={{ fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis',
                                            whiteSpace: 'nowrap' }}>{url}</a>
                                 <span className="mono" style={{ fontSize: 12 }}>{n}</span>
@@ -463,8 +525,40 @@ export default function Competitors() {
                   </div>
                 </div>
 
-                {d.loading ? <Loading /> : (
+                {d.error ? <button className="btn" onClick={d.reload}>Retry details</button> : d.loading || !detail ? <Loading /> : (
                   <div className="card" style={{ marginTop: 14 }}>
+                    {['Overview','Their page'].includes(section) && (
+                      <div className="card-body stack" style={{gap:10,borderBottom:'1px solid var(--line)'}}>
+                        <div className="row wrap" style={{justifyContent:'space-between',gap:10}}>
+                          <h3>AI insights</h3>
+                          <button className="btn btn-primary btn-sm" onClick={analyze} disabled={working || !last}>
+                            {busy === 'analysis' ? 'Analysing…' : report ? 'Regenerate insights' : 'Generate insights'}
+                          </button>
+                        </div>
+                        {summary.map(line => <div className="small" key={line}>{line}</div>)}
+                        {last ? <div className="muted small">
+                          Based on the last successful scan · {when(last.fetched_at,true)} ·{' '}
+                          <a className="link" href={link(last.url)} rel="noreferrer noopener" target="_blank">{last.url}</a>
+                          <p>Generation sends page excerpts, terms and up to five recorded ad headlines to your configured AI provider. Usage charges may apply.</p>
+                        </div> : <p>{who.site ? 'Read their site successfully to unlock recommendations.' : 'Add a website in Edit to start.'}</p>}
+                        {report && <>
+                          {report.items.map((x,i) => (
+                            <article key={i} className="note plain stack" style={{gap:6}}>
+                              <strong>{i+1}. {x.finding}</strong>
+                              <div className="small muted">Evidence · {x.evidence}</div>
+                              <div><strong>Test</strong> · {x.test}</div>
+                              <div><strong>Measure</strong> · {x.metric}</div>
+                            </article>
+                          ))}
+                          <div className="row wrap" style={{gap:8}}>
+                            <button className="btn btn-sm" disabled={working || saved[last.scan_id]} onClick={saveReport}>
+                              {saved[last.scan_id] ? 'Saved in Observations' : 'Save to Observations'}
+                            </button>
+                            <span className="small muted">{report.model} · Review before acting. Unsaved reports clear on refresh.</span>
+                          </div>
+                        </>}
+                      </div>
+                    )}
                     {section === 'Overview' && (
                       <div className="card-body">
                         {edit && edit.competitor_id === who.competitor_id ? (
@@ -516,10 +610,10 @@ export default function Competitors() {
                             <div className="row" style={{ gap: 12, marginTop: 8, fontSize: 12,
                                                           alignItems: 'center', flexWrap: 'wrap' }}>
                               {who.site
-                                ? <a className="link" href={who.site} target="_blank" rel="noreferrer noopener">{who.site}</a>
+                                ? <a className="link" href={link(who.site)} target="_blank" rel="noreferrer noopener">{who.site}</a>
                                 : <span className="muted">No website recorded — add one before scanning.</span>}
                               {who.source_url && (
-                                <a className="link" href={who.source_url} target="_blank" rel="noreferrer noopener">
+                                <a className="link" href={link(who.source_url)} target="_blank" rel="noreferrer noopener">
                                   where this came from
                                 </a>
                               )}
@@ -543,7 +637,7 @@ export default function Competitors() {
                         {scans.length === 0 ? (
                           <Empty title="Not read yet"
                             hint="Reading their home page records the title, the headings and the words they use." />
-                        ) : scans[0].error ? (
+                        ) : scans[0].error && !last ? (
                           /* A failed read and a page with nothing on it look identical in a
                              term count, and they are opposite findings. */
                           <>
@@ -593,7 +687,7 @@ export default function Competitors() {
                                 </p>
                                 <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                                   {craft.length === 0
-                                    ? <span className="muted">None — they are selling on something else.</span>
+                                    ? <span className="muted">No matching craft terms in this scan.</span>
                                     : [...new Set(craft.map((t) => t.term))].map((t) => (
                                       <span key={t} className="chip on">{t}</span>))}
                                 </div>
@@ -628,7 +722,7 @@ export default function Competitors() {
                               {FORMATS.map((f) => <option key={f}>{f}</option>)}
                             </select></label>
                           <label className="field">First seen
-                            <input type="date" value={ad.first_seen} disabled={working}
+                            <input type="date" max={localDay()} value={ad.first_seen} disabled={working}
                               onChange={(e) => setAd({ ...ad, first_seen: e.target.value })} /></label>
                           <label className="field">Where it goes
                             <input value={ad.landing_url} placeholder="https://" disabled={working}
@@ -660,7 +754,7 @@ export default function Competitors() {
                                     <td className="muted">{a.hook || '—'}</td>
                                     <td>{a.headline}
                                       {a.landing_canonical && (
-                                        <a className="link" href={a.landing_canonical}
+                                        <a className="link" href={link(a.landing_canonical)}
                                           target="_blank" rel="noreferrer noopener"
                                           style={{ marginLeft: 6, fontSize: 11 }}>offer</a>
                                       )}
@@ -675,7 +769,7 @@ export default function Competitors() {
                                       {a.still_running ? (
                                         <div className="row" style={{ gap: 4 }}>
                                           <button className="btn btn-sm" onClick={() => seenToday(a)}
-                                            disabled={working}>Still up</button>
+                                            disabled={working || (a.last_seen === localDay() && a.times_seen > 0)}>Still up</button>
                                           <button className="btn btn-sm btn-ghost" onClick={() => stopped(a)}
                                             disabled={working}>Gone</button>
                                         </div>
@@ -693,16 +787,15 @@ export default function Competitors() {
                     {section === 'Catalogue' && (
                       <div className="card-body">
                         <p className="muted">
-                          Read from their own sitemap: every piece they publish, with the date they
-                          published it. That is launch cadence measured rather than guessed, and it
-                          is the thing to line up against the festival calendar.
+                          Up to 200 saved sitemap entries. A modification date may differ from a launch date.
                         </p>
                         {catalogue.length === 0 ? (
                           <Empty title="Catalogue not read yet"
-                            hint="Their sitemap is public and free to read — this fills in once a crawl has run." />
+                            hint="The page scanner reads one page. Catalogue entries require a separate sitemap import." />
                         ) : (
                           <>
-                            <div className="row" style={{ gap: 16, marginTop: 10 }}>
+                            {catalogue.length > limit && <button className="btn btn-sm" disabled={working} onClick={() => setLimit(limit+40)}>Show 40 more</button>}
+                            <div className="row wrap" style={{ gap: 16, marginTop: 10 }}>
                               {['product', 'collection', 'journal', 'page'].map((k) => (
                                 <div key={k} className="stat">
                                   <span className="label">{k}</span>
@@ -712,12 +805,12 @@ export default function Competitors() {
                             </div>
                             <div className="t-wrap" style={{ marginTop: 12 }}>
                               <table className="table">
-                                <thead><tr><th>Kind</th><th>Title</th><th>Published</th></tr></thead>
+                                <thead><tr><th>Kind</th><th>Title</th><th>Last modified</th></tr></thead>
                                 <tbody>
-                                  {catalogue.slice(0, 40).map((x) => (
+                                  {catalogue.slice(0, limit).map((x) => (
                                     <tr key={x.entry_id}>
                                       <td className="muted">{x.kind}</td>
-                                      <td><a className="link" href={x.url} target="_blank"
+                                      <td><a className="link" href={link(x.url)} target="_blank"
                                         rel="noreferrer noopener">{x.title || x.url}</a></td>
                                       <td className="muted">{x.lastmod ? when(x.lastmod) : '—'}</td>
                                     </tr>
@@ -769,7 +862,7 @@ export default function Competitors() {
                                     <td className="muted">{when(n.observed_on)}</td>
                                     <td>{n.body}{' '}
                                       {n.source_url && (
-                                        <a className="link" href={n.source_url} target="_blank"
+                                        <a className="link" href={link(n.source_url)} target="_blank"
                                           rel="noreferrer noopener">link</a>
                                       )}
                                     </td>
