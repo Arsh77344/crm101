@@ -1,21 +1,21 @@
 'use client';
+import { checkResults } from '@/lib/reliability.mjs';
 import { useQuery } from '@/lib/db';
 import { Page, Stat, Badge, Loading, ErrorNote, money } from '@/components/ui';
 
 export default function Performance() {
   const q = useQuery(async (c) => {
-    const [camps, members, posts, payments] = await Promise.all([
+    const [camps, members, posts, payments] = checkResults(await Promise.all([
       c.from('campaigns').select('*'),
       c.from('campaign_members').select('campaign_id,member_status'),
       c.from('campaign_posts').select('campaign_id,status,channel'),
       c.from('payments').select('amount,status'),
-    ]);
-    if (camps.error) throw camps.error;
+    ]));
     return { camps: camps.data || [], members: members.data || [], posts: posts.data || [], payments: payments.data || [] };
   }, []);
 
   if (q.loading) return <Page title="Marketing performance"><Loading /></Page>;
-  if (q.error) return <Page title="Marketing performance"><ErrorNote error={q.error} /></Page>;
+  if (q.error) return <Page title="Marketing performance"><ErrorNote error={q.error} /><button className="btn" onClick={q.reload}>Retry</button></Page>;
   const d = q.data;
 
   const spend = d.camps.reduce((s, c) => s + Number(c.spend || 0), 0);

@@ -1,4 +1,5 @@
 'use client';
+import { checkResults } from '@/lib/reliability.mjs';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useQuery, sb, insertRow } from '@/lib/db';
@@ -63,14 +64,13 @@ export default function Outreach() {
   const [err, setErr] = useState('');
 
   const q = useQuery(async (c) => {
-    const [people, carts, events, orders, settings] = await Promise.all([
+    const [people, carts, events, orders, settings] = checkResults(await Promise.all([
       c.from('contacts').select('*').limit(500),
       c.from('carts').select('*,products(public_product_name,retail_price)').eq('status', 'Open'),
       c.from('journey_events').select('contact_id,kind,occurred_at').limit(2000),
       c.from('orders').select('contact_id,total,order_status,ordered_at'),
       c.from('settings').select('setting_key,setting_value'),
-    ]);
-    if (people.error) throw people.error;
+    ]));
     const s = {};
     (settings.data || []).forEach((r) => { s[r.setting_key] = r.setting_value; });
     return { people: people.data || [], carts: carts.data || [], events: events.data || [],
@@ -144,14 +144,16 @@ export default function Outreach() {
         detail: active.title, occurred_at: new Date().toISOString(),
       });
       if (active.id === 'cart' && p.open_carts) {
-        await sb().from('carts')
+        const { error: cartError } = await sb().from('carts')
           .update({ reminded_at: new Date().toISOString(), reminders_sent: 1 })
           .eq('contact_id', p.contact_id).eq('status', 'Open');
+        if (cartError) setErr('Activity recorded, but cart tracking failed. ' + cartError.message);
       }
       q.reload();
     } catch (e) { setErr(e.message || String(e)); }
   }
 
+  if (q.error) return <Page title="Outreach"><ErrorNote error={q.error}/><button className="btn" onClick={q.reload}>Retry</button></Page>;
   return (
     <Page title="Outreach"
       sub="Who is worth a message today, and what to say to each of them."

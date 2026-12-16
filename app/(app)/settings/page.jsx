@@ -1,4 +1,5 @@
 'use client';
+import { allRows, localDate } from '@/lib/reliability.mjs';
 import { useState } from 'react';
 import * as XLSX from 'xlsx';
 import { useQuery, updateRow, sb } from '@/lib/db';
@@ -51,12 +52,23 @@ export default function Settings() {
       const wb = XLSX.utils.book_new();
       for (const t of TABLES) {
         setDumping(`Reading ${t}…`);
-        const { data, error } = await sb().from(t).select('*').limit(5000);
-        if (error) continue;
+        let data;
+        try {
+          const sample = await sb().from(t).select('*').limit(1);
+          if (sample.error) throw sample.error;
+          const columns = Object.keys(sample.data?.[0] || {});
+          const order = columns.filter(k => k === 'id' || k.endsWith('_id') || k === 'setting_key');
+          data = await allRows(() => {
+            let query = sb().from(t).select('*',{count:'exact'});
+            for (const key of order.length ? order : columns.slice(0,1)) query = query.order(key);
+            return query;
+          });
+        }
+        catch (e) { throw new Error('Export stopped at ' + t + '. ' + e.message); }
         const ws = XLSX.utils.json_to_sheet(data || []);
         XLSX.utils.book_append_sheet(wb, ws, t.slice(0, 31));
       }
-      XLSX.writeFile(wb, `commerce-os-backup-${new Date().toISOString().slice(0, 10)}.xlsx`);
+      XLSX.writeFile(wb, `commerce-os-backup-${localDate()}.xlsx`);
       setDumping('');
     } catch (e2) { setErr(e2.message || String(e2)); setDumping(''); }
   }
@@ -136,15 +148,15 @@ export default function Settings() {
             <div className="row"><span className="muted small">Role</span><span className="spacer" />
               <span style={{ textTransform: 'capitalize' }}>{profile?.role}</span></div>
             <div className="small faint" style={{ marginTop: 6 }}>
-              Switch between light and dark from the bottom of the sidebar.
+              Switch between light and dark from the top of the sidebar.
             </div>
           </div>
           <div className="card-foot">
             <div className="small muted" style={{ marginBottom: 7 }}>
-              Take everything out whenever you like. One sheet per table, nothing locked in.
+              Download an Excel workbook of core records visible to your role. The export stops if a table cannot be read.
             </div>
             <button className="btn btn-sm" onClick={exportEverything} disabled={Boolean(dumping)}>
-              {dumping || 'Export the whole workspace'}
+              {dumping || 'Export 26 core tables'}
             </button>
           </div>
           <form className="card-foot" onSubmit={changePassword}>

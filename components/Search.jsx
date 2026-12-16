@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { sb } from '@/lib/db';
 import { PAGES } from '@/lib/nav';
@@ -24,6 +25,7 @@ export default function Search() {
   const [open, setOpen] = useState(false);
   const [term, setTerm] = useState('');
   const [hits, setHits] = useState([]);
+  const [warning,setWarning] = useState('');
   const [busy, setBusy] = useState(false);
   const box = useRef(null);
 
@@ -46,30 +48,37 @@ export default function Search() {
 
   useEffect(() => {
     const q = term.trim();
-    if (q.length < 2) { setHits([]); return; }
+    setHits([]); setWarning('');
+    if (!open || q.length < 2) { setBusy(false); return; }
     let alive = true;
     setBusy(true);
     const t = setTimeout(async () => {
-      const found = [];
-      for (const s of SOURCES) {
-        const or = s.cols.split(',').map((c) => `${c}.ilike.%${q}%`).join(',');
-        const { data } = await sb().from(s.table).select(`${s.pk},${s.cols}`).or(or).limit(4);
-        (data || []).forEach((row) => found.push({
-          id: row[s.pk], kind: s.kind, href: `${s.href}?id=${row[s.pk]}`,
-          label: row[s.label] || '—', sub: row[s.sub] || '',
+      const pattern = q.replace(/[\\"]/g, ch => '\\' + ch);
+      const results = await Promise.allSettled(SOURCES.map(async s => {
+        const or = s.cols.split(',').map(c => c + '.ilike."%' + pattern + '%"').join(',');
+        const {data,error} = await sb().from(s.table).select(s.pk + ',' + s.cols).or(or).limit(4);
+        if (error) throw error;
+        return (data || []).map(row => ({
+          id:row[s.pk], kind:s.kind, href:s.href + '?id=' + encodeURIComponent(row[s.pk]),
+          label:row[s.label] || '—', sub:row[s.sub] || '',
         }));
-      }
-      if (alive) { setHits(found); setBusy(false); }
+      }));
+      if (!alive) return;
+      setHits(results.flatMap(r => r.status === 'fulfilled' ? r.value : []));
+      const failed = SOURCES.filter((s,i) => results[i].status === 'rejected');
+      if (failed.length) setWarning('Could not search ' + failed.map(s=>s.kind).join(', ') + '.');
+      setBusy(false);
     }, 180);
     return () => { alive = false; clearTimeout(t); };
-  }, [term]);
+  }, [term, open]);
 
   function goTo(h) { setOpen(false); setTerm(''); router.push(h.href); }
 
   // Enter with nothing chosen goes to the first page that matched, which is the
   // common case: open, type three letters of a page name, Enter.
   function onKeyDown(e) {
-    if (e.key === 'Enter' && pageHits.length) { e.preventDefault(); goTo(pageHits[0]); }
+    const first = pageHits[0] || (!busy && hits[0]);
+    if (e.key === 'Enter' && first) { e.preventDefault(); goTo(first); }
   }
 
   if (!open) {
@@ -80,8 +89,8 @@ export default function Search() {
     );
   }
 
-  return (
-    <div onClick={() => setOpen(false)}
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label="Search workspace" onClick={() => setOpen(false)}
       style={{ position: 'fixed', inset: 0, background: 'rgba(16,16,20,.45)', zIndex: 60,
         display: 'flex', alignItems: 'flex-start', justifyContent: 'center', paddingTop: '12vh' }}>
       <div className="card" onClick={(e) => e.stopPropagation()}
@@ -100,7 +109,8 @@ export default function Search() {
             </button>))}
           {q.length < 1 && <div className="small faint" style={{ padding: 15 }}>
             Type a page name to jump to it, or two letters to search your records.</div>}
-          {q.length >= 2 && !busy && hits.length === 0 && pageHits.length === 0 &&
+          {warning && <div role="status" className="note warn">{warning}</div>}
+          {q.length >= 2 && !busy && !warning && hits.length === 0 && pageHits.length === 0 &&
             <div className="small faint" style={{ padding: 15 }}>Nothing matches “{term}”.</div>}
           {busy && <div className="small faint" style={{ padding: 15 }}>Searching…</div>}
           {hits.map((h) => (
@@ -111,6 +121,6 @@ export default function Search() {
             </button>))}
         </div>
       </div>
-    </div>
+    </div>, document.body
   );
 }

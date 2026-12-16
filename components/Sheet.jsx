@@ -1,4 +1,5 @@
 'use client';
+import { allRows, localDate } from '@/lib/reliability.mjs';
 import { useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
 import { sb, clean } from '@/lib/db';
@@ -20,7 +21,8 @@ function coerce(row, columns) {
       out[c.key] = YES.test(text) ? true : NO.test(text) ? false : null;
     }
     if (c.type === 'number') {
-      const n = Number(String(v).replace(/[^\d.-]/g, ''));
+      const cleanNumber = String(v).replace(/[₹$£€,\s]/g,'');
+      const n = /^[-+]?(?:\d+\.?\d*|\.\d+)$/.test(cleanNumber) ? Number(cleanNumber) : NaN;
       out[c.key] = Number.isFinite(n) ? n : null;
     }
     // Digits held as text: a pincode or a phone. Excel hands these back as
@@ -33,8 +35,13 @@ function coerce(row, columns) {
       out[c.key] = d || null;
     }
     if (c.type === 'date') {
-      const d = new Date(v);
-      out[c.key] = Number.isNaN(d.getTime()) ? null : d.toISOString();
+      if (typeof v === 'number') {
+        const parts = XLSX.SSF.parse_date_code(v);
+        out[c.key] = parts ? new Date(Date.UTC(parts.y,parts.m-1,parts.d,parts.H,parts.M,parts.S)).toISOString() : null;
+      } else {
+        const d = new Date(v);
+        out[c.key] = Number.isNaN(d.getTime()) ? null : d.toISOString();
+      }
     }
   });
   return out;
@@ -61,8 +68,7 @@ export default function Sheet({ cfg, onDone }) {
   async function exportAll() {
     setBusy(true); setErr(''); setMsg('');
     try {
-      const { data, error } = await sb().from(cfg.table).select(cfg.select || '*').limit(5000);
-      if (error) throw error;
+      const data = await allRows(() => sb().from(cfg.table).select(cfg.select || '*',{count:'exact'}).order(cfg.pk || cfg.columns[0].key));
       const rows = (data || []).map((r) => {
         const o = {};
         cfg.columns.forEach((c) => { o[c.label] = r[c.key] ?? ''; });
@@ -72,7 +78,7 @@ export default function Sheet({ cfg, onDone }) {
       ws['!cols'] = cfg.columns.map((c) => ({ wch: Math.max(14, c.label.length + 4) }));
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, cfg.singular);
-      XLSX.writeFile(wb, `${cfg.table}-${new Date().toISOString().slice(0, 10)}.xlsx`);
+      XLSX.writeFile(wb, `${cfg.table}-${localDate()}.xlsx`);
       setMsg(`Exported ${rows.length} rows.`);
     } catch (e) { setErr(e.message || String(e)); }
     setBusy(false);
@@ -81,6 +87,7 @@ export default function Sheet({ cfg, onDone }) {
   async function pick(e) {
     const file = e.target.files?.[0];
     if (!file) return;
+    setPreview(null);
     setErr(''); setMsg('');
     try {
       const buf = await file.arrayBuffer();
@@ -89,7 +96,7 @@ export default function Sheet({ cfg, onDone }) {
       const raw = XLSX.utils.sheet_to_json(ws, { defval: '' });
       if (!raw.length) throw new Error('That sheet has no rows under the header.');
 
-      const byLabel = {};
+      const byLabel = Object.create(null);
       cfg.columns.forEach((c) => { byLabel[c.label.toLowerCase().trim()] = c.key; });
       const mapped = [];
       const skipped = [];
@@ -99,12 +106,15 @@ export default function Sheet({ cfg, onDone }) {
           const key = byLabel[String(k).toLowerCase().trim()];
           if (key && String(v).trim() !== '') row[key] = typeof v === 'string' ? v.trim() : v;
         });
-        const missing = cfg.columns.filter((c) => c.required && !row[c.key]).map((c) => c.label);
+        const missing = cfg.columns.filter((c) => c.required && row[c.key] == null).map((c) => c.label);
         const isNote = Object.values(line).every((v) => ['required', 'optional'].includes(String(v).trim()));
         if (isNote) return;
+        if (!Object.keys(row).length) { skipped.push(`Row ${i + 2}: no recognised values`); return; }
         if (missing.length) skipped.push(`Row ${i + 2}: missing ${missing.join(', ')}`);
         else {
           const tidy = coerce(row, cfg.columns);
+          const invalid = cfg.columns.filter(c => row[c.key] != null && tidy[c.key] == null);
+          if (invalid.length) { skipped.push('Row ' + (i+2) + ': invalid ' + invalid.map(c=>c.label).join(', ')); return; }
           mapped.push(cfg.transform ? cfg.transform(tidy) : tidy);
         }
       });
@@ -118,8 +128,8 @@ export default function Sheet({ cfg, onDone }) {
   async function confirmImport() {
     if (!preview?.rows.length) return;
     setBusy(true); setErr('');
+    let added = 0, updated = 0;
     try {
-      let added = 0, updated = 0;
       for (let i = 0; i < preview.rows.length; i += 100) {
         const chunk = preview.rows.slice(i, i + 100).map(clean);
         if (cfg.matchOn) {
@@ -129,8 +139,9 @@ export default function Sheet({ cfg, onDone }) {
             const key = cfg.matchOn.find((k) => row[k]);
             let existing = null;
             if (key) {
-              const { data } = await sb().from(cfg.table).select(cfg.pk)
-                .eq(key, row[key]).limit(1).maybeSingle();
+              const { data, error } = await sb().from(cfg.table).select(cfg.pk)
+                .eq(key, row[key]).maybeSingle();
+              if (error) throw error;
               existing = data;
             }
             if (existing) {
@@ -155,7 +166,11 @@ export default function Sheet({ cfg, onDone }) {
         : `Imported ${preview.rows.length} rows.`);
       setPreview(null);
       onDone?.();
-    } catch (e) { setErr(e.message || String(e)); }
+    } catch (e) {
+      const completed = added + updated;
+      if (completed) setPreview({...preview,rows:preview.rows.slice(completed)});
+      setErr(completed + ' rows confirmed. Check the remaining records before retrying. ' + (e.message || String(e)));
+    }
     setBusy(false);
   }
 

@@ -1,22 +1,24 @@
 'use client';
+import { checkResults } from '@/lib/reliability.mjs';
 import Link from 'next/link';
 import { useQuery } from '@/lib/db';
 import { Page, Stat, Loading, ErrorNote, money, when } from '@/components/ui';
 
 export default function Analytics() {
   const q = useQuery(async (c) => {
-    const [settings, links, clicks, events] = await Promise.all([
+    const [settings, links, clicks, events] = checkResults(await Promise.all([
       c.from('settings').select('setting_key,setting_value'),
       c.from('links').select('link_id,label,clicks,campaign_id,campaigns(campaign_name)'),
       c.from('link_clicks').select('clicked_at,referrer'),
       c.from('journey_events').select('kind,source,occurred_at,value'),
-    ]);
+    ]));
     const s = {};
     (settings.data || []).forEach((r) => { s[r.setting_key] = r.setting_value || ''; });
     return { s, links: links.data || [], clicks: clicks.data || [], events: events.data || [] };
   }, []);
 
   if (q.loading) return <Page title="Website analytics"><Loading /></Page>;
+  if (q.error) return <Page title="Website analytics"><ErrorNote error={q.error} /><button className="btn" onClick={q.reload}>Retry</button></Page>;
   const { s, links, clicks, events } = q.data;
   const propertySet = Boolean(s.ga4_property_id);
   const embed = s.looker_embed_url;

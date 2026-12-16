@@ -24,7 +24,9 @@ function windowLabel(c) {
 export default function Inbox() {
   const [sel, setSel] = useState(null);
   const [onlyMine, setOnlyMine] = useState(false);
-  const [answer, setAnswer] = useState('');
+  const [drafts,setDrafts] = useState({});
+  const answer = drafts[sel] || '';
+  const setAnswer = value => setDrafts(prev => ({...prev,[sel]:typeof value === 'function' ? value(prev[sel] || '') : value}));
   const [tryFrom, setTryFrom] = useState(TEST_FROM);
   const [tryText, setTryText] = useState('');
   const [busy, setBusy] = useState('');
@@ -40,8 +42,9 @@ export default function Inbox() {
       // Pessimistic on failure. A swallowed health call used to leave `health`
       // null, which hid the "nothing was actually sent" line and made the inbox
       // look live. Assuming no transport is the only safe way to be wrong.
-      runWhatsapp({ action: 'health' }).catch(() => ({ transport: 'none' })),
+      runWhatsapp({ action: 'health' }).catch(e => ({ transport:'none', healthError:'Could not check the inbox agent. ' + e.message })),
     ]);
+    if (convos.error || rules.error) throw convos.error || rules.error;
     return { convos: convos.data || [], rules: rules.data || [], health: h };
   }, []);
 
@@ -53,11 +56,13 @@ export default function Inbox() {
 
   const m = useQuery(async (c) => {
     if (!sel) return { messages: [] };
-    const { data } = await c.from('conversation_messages').select('*')
+    const { data,error } = await c.from('conversation_messages').select('*')
       .eq('conversation_id', sel).order('created_at');
-    return { messages: data || [] };
+    if (error) throw error;
+    return { id:sel, messages: data || [] };
   }, [sel]);
-  const messages = m.data?.messages || [];
+  const loaded = m.data?.id === sel && !m.loading && !m.error;
+  const messages = loaded ? m.data.messages : [];
 
   // The newest message, not wherever the scroll happened to be.
   const endRef = useRef(null);
@@ -65,11 +70,12 @@ export default function Inbox() {
             [messages.length]);
 
   async function sendAnswer() {
-    if (!convo || !answer.trim()) return;
+    if (busy || !loaded || !convo || !answer.trim()) return;
     setBusy('answering'); setErr('');
     try {
-      await runWhatsapp({ action: 'answer', conversation_id: convo.conversation_id,
+      const out = await runWhatsapp({ action: 'answer', conversation_id: convo.conversation_id,
                           body: answer.trim() });
+      if (!out.message_id) throw new Error('Reply could not be confirmed. Check the thread before retrying.');
       setAnswer('');
       q.reload(); m.reload();
     } catch (e) { setErr(e.message || String(e)); }
@@ -118,7 +124,7 @@ export default function Inbox() {
         <Link className="btn btn-sm" href="/templates">Message templates</Link>
         <Link className="btn btn-sm" href="/contacts">Contacts</Link>
       </>}>
-      <ErrorNote error={q.error || m.error || err} />
+      <ErrorNote error={q.error || m.error || err || health?.healthError} />
 
       {health && health.transport !== 'connected' && (
         <div className="note warn small" data-transport style={{ marginBottom: 14 }}>
@@ -147,7 +153,7 @@ export default function Inbox() {
                 {onlyMine ? 'Nothing needs you.' : 'Nobody has written yet.'}
               </div>
             ) : shown.map((c) => (
-              <button key={c.conversation_id} onClick={() => setSel(c.conversation_id)}
+              <button key={c.conversation_id} onClick={() => { setErr(''); setSel(c.conversation_id); }}
                 className={`thread-row ${sel === c.conversation_id ? 'on' : ''}`}>
                 <div className="thread-name">
                   {c.wa_name || c.wa_phone}
@@ -217,7 +223,7 @@ export default function Inbox() {
               <div className="card-foot stack" style={{ gap: 8 }}>
                 <div className="field" style={{ marginBottom: 0 }}>
                   <label>Your reply</label>
-                  <textarea value={answer} style={{ minHeight: 64 }}
+                  <textarea disabled={Boolean(busy) || !loaded} maxLength={4000} value={answer} style={{ minHeight: 64 }}
                     placeholder="Answer them yourself…"
                     onChange={(e) => setAnswer(e.target.value)}
                     onKeyDown={(e) => {
@@ -225,11 +231,11 @@ export default function Inbox() {
                         e.preventDefault(); sendAnswer();
                       }
                     }} />
-                  <Dictate onText={(f) => setAnswer((cur) => f(cur))} label="Say it instead" />
+                  <Dictate key={sel} onText={(f) => setAnswer((cur) => f(cur))} label="Say it instead" />
                 </div>
                 <div className="row" style={{ gap: 7 }}>
                   <button className="btn btn-primary btn-sm" onClick={sendAnswer}
-                    disabled={Boolean(busy) || !answer.trim()}>
+                    disabled={Boolean(busy) || !loaded || !answer.trim()}>
                     {busy === 'answering' ? 'Working…' : 'Reply'}
                   </button>
                   <button className="btn btn-ghost btn-sm" type="button" onClick={closeIt}

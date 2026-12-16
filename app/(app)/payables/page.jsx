@@ -1,4 +1,5 @@
 'use client';
+import { checkResults, localDate } from '@/lib/reliability.mjs';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery, updateRow } from '@/lib/db';
@@ -9,12 +10,11 @@ export default function Payables() {
   const [busy, setBusy] = useState(false);
 
   const q = useQuery(async (c) => {
-    const [balances, rows] = await Promise.all([
+    const [balances, rows] = checkResults(await Promise.all([
       c.from('brand_balances').select('*').order('owed', { ascending: false }),
       c.from('payables').select('*,brands(name),products(public_product_name),orders(order_number)')
         .order('accrued_on', { ascending: false }).limit(400),
-    ]);
-    if (rows.error) throw rows.error;
+    ]));
     return { balances: balances.data || [], rows: rows.data || [] };
   }, []);
 
@@ -23,7 +23,7 @@ export default function Payables() {
     try {
       for (const id of ids) {
         await updateRow('payables', 'payable_id', id,
-          { status, paid_on: status === 'Paid' ? new Date().toISOString().slice(0, 10) : null });
+          { status, paid_on: status === 'Paid' ? localDate() : null });
       }
       q.reload();
     } catch (e) { setErr(e.message || String(e)); }
@@ -31,6 +31,7 @@ export default function Payables() {
   }
 
   if (q.loading) return <Page title="What you owe"><Loading /></Page>;
+  if (q.error) return <Page title="What you owe"><ErrorNote error={q.error} /><button className="btn" onClick={q.reload}>Retry</button></Page>;
   const { balances, rows } = q.data;
   const owed = balances.reduce((s, b) => s + Number(b.owed || 0), 0);
   const paid = balances.reduce((s, b) => s + Number(b.paid_to_date || 0), 0);

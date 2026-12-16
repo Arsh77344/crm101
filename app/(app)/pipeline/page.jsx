@@ -1,4 +1,5 @@
 'use client';
+import { checkResults } from '@/lib/reliability.mjs';
 import { useState } from 'react';
 import { useQuery, insertRow, updateRow, formValues } from '@/lib/db';
 import { Page, money, when, Loading, ErrorNote } from '@/components/ui';
@@ -8,11 +9,10 @@ const STAGES = ['New', 'Qualified', 'Proposal', 'Negotiation', 'Won', 'Lost'];
 export default function Pipeline() {
   const [err, setErr] = useState('');
   const q = useQuery(async (c) => {
-    const [deals, contacts] = await Promise.all([
+    const [deals, contacts] = checkResults(await Promise.all([
       c.from('opportunities').select('*,contacts(full_name),companies(company_name)').order('estimated_value', { ascending: false }),
       c.from('contacts').select('contact_id,full_name').order('full_name'),
-    ]);
-    if (deals.error) throw deals.error;
+    ]));
     return { deals: deals.data || [], contacts: contacts.data || [] };
   }, []);
 
@@ -27,6 +27,7 @@ export default function Pipeline() {
   }
 
   if (q.loading) return <Page title="Pipeline"><Loading /></Page>;
+  if (q.error) return <Page title="Pipeline"><ErrorNote error={q.error} /><button className="btn" onClick={q.reload}>Retry</button></Page>;
   const deals = q.data?.deals || [];
   const open = deals.filter((d) => !['Won', 'Lost'].includes(d.stage));
   const won = deals.filter((d) => d.stage === 'Won');

@@ -1,4 +1,5 @@
 'use client';
+import { allRows } from '@/lib/reliability.mjs';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@/lib/db';
@@ -12,8 +13,10 @@ export default function Dashboard() {
   const [range, setRange] = useState(30);
   const q = useQuery(async (c) => {
     const r = await Promise.all([
-      c.from('orders').select('*,contacts(full_name,lifecycle_stage)').order('ordered_at', { ascending: false }).limit(300),
-      c.from('order_items').select('quantity,unit_price,order_id,products(cost_price,public_product_name,category,fabric)'),
+      allRows(() => c.from('orders').select('*,contacts(full_name,lifecycle_stage)',{count:'exact'})
+        .order('ordered_at',{ascending:false}).order('order_id')).then(data => ({data})),
+      allRows(() => c.from('order_items').select('quantity,unit_price,order_id,products(cost_price,public_product_name,category,fabric)',{count:'exact'})
+        .order('order_item_id')).then(data => ({data})),
       c.from('opportunities').select('stage,estimated_value'),
       c.from('products').select('product_id,status,stock_qty,public_product_name,retail_price,cost_price'),
       c.from('campaigns').select('*'),

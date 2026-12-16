@@ -8,18 +8,8 @@ import Dictate from '@/components/Dictate';
 import { executeCampaign } from '@/lib/execute';
 import { loadOccasions, runUp, spanLabel, worthMentioning } from '@/lib/occasions';
 
-async function agent(body) {
-  const { data: { session } } = await sb().auth.getSession();
-  const url = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/campaign-agent`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${session?.access_token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  const out = await res.json();
-  if (!res.ok) throw new Error(out.error || `The agent returned ${res.status}.`);
-  return out;
-}
+import { campaignAgent as agent } from '@/lib/assist';
+import { localDate } from '@/lib/reliability.mjs';
 
 const MODES = [
   ['Quick', 'Quick draft', 'Takes what you said, assumes the rest, shows a whole campaign now.'],
@@ -51,7 +41,7 @@ export default function Studio() {
   useEffect(() => {
     agent({ action: 'health' })
       .then((k) => { setKeys(k); setProvider((p) => (k[p] ? p : firstWithKey(k, 'gemini'))); })
-      .catch(() => setKeys(NO_KEYS));
+      .catch(e => { setKeys(null); setErr('Could not check the AI service. ' + e.message); });
   }, []);
 
   const q = useQuery(async (c) => {
@@ -69,10 +59,16 @@ export default function Studio() {
     const { data, error } = await c.from('campaign_messages').select('*')
       .eq('thread_id', sel).order('created_at');
     if (error) throw error;
-    return { messages: data || [] };
+    return { id:sel, messages: data || [] };
   }, [sel]);
 
-  const messages = m.data?.messages || [];
+  const threadReady = !sel || (thread && m.data?.id === sel && !m.loading && !m.error);
+  const messages = sel && threadReady ? m.data.messages : [];
+  function selectThread(t) {
+    if (busy) return;
+    setSel(t?.thread_id || null); setMarket(t?.market || ''); setMode(t?.mode || 'Quick');
+    setRan(null); setErr(''); setDraft('');
+  }
   const proposal = thread?.proposal || null;
   // A thread carries its own market once set; the box follows it.
   const marketOf = thread?.market ?? '';
@@ -82,8 +78,8 @@ export default function Studio() {
 
   async function send(said) {
     const text = String(said ?? draft).trim();
-    if (!text || busy) return;
-    setBusy('thinking'); setErr(''); setDraft('');
+    if (!text || busy || !threadReady || !keys?.[provider]) return;
+    setBusy('thinking'); setErr('');
     try {
       let id = sel;
       if (!id) {
@@ -94,11 +90,11 @@ export default function Studio() {
         id = t.thread_id; setSel(id); await q.reload();
       }
       await insertRow('campaign_messages', { thread_id: id, role: 'owner', body: text });
-      await m.reload();
+      setDraft(''); m.reload();
       const history = [...messages.map((x) => ({ role: x.role, body: x.body })),
                        { role: 'owner', body: text }];
       const out = await agent({ action: 'reply', provider, mode, search,
-                               thread_id: id, market, messages: history });
+                               thread_id: id, market: market || marketOf, messages: history });
       await insertRow('campaign_messages', {
         thread_id: id, role: 'agent', body: [out.say, out.ask].filter(Boolean).join('\n\n'),
         proposal: out.proposal || null, model: out.model,
@@ -118,10 +114,13 @@ export default function Studio() {
 
   // Nothing is written to the calendar until this is pressed.
   async function approve() {
-    if (!proposal || !thread) return;
+    if (busy || !proposal || !thread || thread.status === 'Approved') return;
     setBusy('approve'); setErr('');
     try {
-      const start = proposal.start_date || new Date().toISOString().slice(0, 10);
+      const start = proposal.start_date || localDate();
+      const existing = await sb().from('campaigns').select('campaign_id').eq('thread_id',thread.thread_id).limit(1);
+      if (existing.error) throw existing.error;
+      if (existing.data?.length) throw new Error('A campaign already exists for this thread. Check All campaigns before creating another.');
       const campaign = await insertRow('campaigns', {
         campaign_name: proposal.campaign_name || thread.title,
         objective: proposal.objective || 'Sales',
@@ -134,7 +133,7 @@ export default function Studio() {
       });
       const posts = (proposal.posts || []).map((x) => {
         const day = new Date(start);
-        day.setDate(day.getDate() + Number(x.day_offset || 0));
+        day.setUTCDate(day.getUTCDate() + Number(x.day_offset || 0));
         return {
           campaign_id: campaign.campaign_id, channel: x.channel || 'Instagram',
           title: x.title || '', body: x.body || '', hashtags: x.hashtags || '',
@@ -174,10 +173,10 @@ export default function Studio() {
     <Page title="Campaign studio"
       sub="Design a campaign in conversation. Nothing is scheduled until you approve it."
       actions={<>
-        <button className="btn btn-sm" onClick={() => { setSel(null); setDraft(''); }}>New campaign</button>
+        <button className="btn btn-sm" disabled={Boolean(busy)} onClick={() => selectThread(null)}>New campaign</button>
         <Link className="btn btn-sm" href="/campaigns">All campaigns</Link>
       </>}>
-      <ErrorNote error={q.error || occ.error || err} />
+      <ErrorNote error={q.error || m.error || occ.error || err} />
 
       {keys && !keys.brand_set && (
         <div className="note warn small" style={{ marginBottom: 14 }}>
@@ -194,7 +193,7 @@ export default function Studio() {
               ? <div className="small faint" style={{ padding: 8 }}>
                   Nothing yet. Say what you want to sell and to whom.</div>
               : threads.map((t) => (
-                <button key={t.thread_id} onClick={() => setSel(t.thread_id)}
+                <button key={t.thread_id} disabled={Boolean(busy)} onClick={() => selectThread(t)}
                   className={`thread-row ${sel === t.thread_id ? 'on' : ''}`}>
                   <div className="thread-name">{t.title}</div>
                   <div className="row" style={{ gap: 4, marginTop: 3 }}>
@@ -243,7 +242,7 @@ export default function Studio() {
             <div ref={endRef} />
           </div>
           <div className="card-foot stack" style={{ gap: 8 }}>
-            <textarea value={draft} onChange={(e) => setDraft(e.target.value)}
+            <textarea disabled={Boolean(busy)} value={draft} onChange={(e) => setDraft(e.target.value)}
               placeholder={thread ? 'Reply, or tell it what to change…'
                 : 'What are you trying to sell, and to whom?'}
               style={{ minHeight: 64, width: '100%', padding: '8px 10px',
@@ -252,7 +251,7 @@ export default function Studio() {
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); }
               }} />
-            <Dictate onText={(f) => setDraft((cur) => f(cur))} label="Say it instead" />
+            <Dictate key={sel || 'new'} onText={(f) => setDraft((cur) => f(cur))} label="Say it instead" />
             {soon.length > 0 && (
               <div className="note plain small" data-occasions>
                 <strong>Coming up.</strong>{' '}
@@ -297,7 +296,7 @@ export default function Studio() {
               </select>
               <span className="spacer" />
               <button className="btn btn-primary btn-sm" onClick={() => send()}
-                disabled={!draft.trim() || Boolean(busy) || !ready}>
+                disabled={!draft.trim() || Boolean(busy) || !ready || !threadReady}>
                 {busy === 'thinking' ? 'Working…' : 'Send'}</button>
             </div>
             {keys && !ready && (

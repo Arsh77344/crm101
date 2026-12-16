@@ -70,8 +70,8 @@ export default function Launch() {
   useEffect(() => {
     checkKeys().then((k) => {
       setKeys(k);
-      setImagery((im) => (k && !k[im.provider] ? { ...im, provider: firstWithKey(k, im.provider) } : im));
-    }).catch(() => setKeys(NO_KEYS));
+      setImagery((im) => (k && !k[im.provider] ? { ...im, provider: firstWithKey({...k,nvidia:false}, im.provider) } : im));
+    }).catch(e => { setKeys(null); setErr('Could not check the AI service. ' + e.message); });
   }, []);
 
   const q = useQuery(async (c) => {
@@ -83,7 +83,7 @@ export default function Launch() {
         .eq('status', 'Ready').order('look_no', { ascending: true }),
       c.from('look_usage').select('look_id,products_used_on,images_made,products'),
     ]);
-    if (jobs.error) throw jobs.error;
+    if (jobs.error || integrations.error || looks.error || lookUse.error) throw jobs.error || integrations.error || looks.error || lookUse.error;
     const byLook = {};
     (lookUse.data || []).forEach((u) => { byLook[u.look_id] = u; });
     return { jobs: jobs.data || [], integrations: integrations.data || [], lookUse: byLook,
@@ -94,7 +94,7 @@ export default function Launch() {
   const connected = (name) => ints.some((i) => i.provider === name && i.status === 'Connected');
   const storeReady = connected('Wix') || connected('Shopify');
   const keyFor = (p) => hasKey(keys, p);
-  const aiReady = anyKey(keys);
+  const aiReady = anyKey({...keys,nvidia:false});
 
   // Pressing Continue past the photos runs the whole reading in order: look at the
   // photographs, search what comparable pieces sell for, then write the description
@@ -423,7 +423,7 @@ export default function Launch() {
       && `${wantedTotal} image${wantedTotal === 1 ? '' : 's'} asked for but none generated yet — press Generate on the Imagery step.`,
     shots.some((x) => x.part === 'Unlabelled')
       && 'Some photos are not labelled with the part they show, so the model has to guess.',
-    !aiReady && 'No AI key is set, so none of the generated steps can run at all.',
+    keys && !aiReady && 'No photo-capable AI provider is available.',
   ].filter(Boolean);
 
   const canNext = [
@@ -478,7 +478,7 @@ export default function Launch() {
                   <label>Which model reads these photos</label>
                   <select value={imagery.provider}
                     onChange={(e) => setImagery({ ...imagery, provider: e.target.value })}>
-                    {PROVIDERS.map(([k]) => (
+                    {PROVIDERS.filter(([k]) => k !== 'nvidia').map(([k]) => (
                       <option key={k} value={k}>{providerOption(k, keys)}</option>))}
                   </select>
                   <span className="hint">
@@ -659,7 +659,7 @@ export default function Launch() {
                   <label>Which model writes the words</label>
                   <select value={imagery.provider}
                     onChange={(e) => setImagery({ ...imagery, provider: e.target.value })}>
-                    {PROVIDERS.map(([k]) => (
+                    {PROVIDERS.filter(([k]) => k !== 'nvidia').map(([k]) => (
                       <option key={k} value={k}>{providerOption(k, keys)}</option>))}
                   </select>
                   <span className="hint">{providerHint(imagery.provider)} Images always use Gemini.</span>
@@ -862,7 +862,7 @@ export default function Launch() {
                 {keys && !aiReady && (
                   <div className="note" style={{ marginTop: 6 }}>
                     No AI key is set yet, so your choice is recorded and the job waits. Add any one of
-                    {PROVIDERS.map(([k], i) => (
+                    {PROVIDERS.filter(([k]) => k !== 'nvidia').map(([k], i) => (
                       <span key={k}>{i ? ', ' : ' '}<span className="mono">{SECRET_NAME[k]}</span></span>))}
                     {' '}to this project's Edge Function secrets and it runs.
                   </div>)}
@@ -1029,7 +1029,7 @@ export default function Launch() {
                     Pieces arrive as <strong>Draft</strong> with no photos. Only the product name
                     is required; anything you leave blank you can fill in later.
                   </div>
-                  <Sheet cfg={{ table: 'products', singular: 'product', columns: PRODUCT_SHEET }}
+                  <Sheet cfg={{ table: 'products', pk:'product_id', singular: 'product', columns: PRODUCT_SHEET }}
                     onDone={() => { q.reload(); setBulk(false); }} />
                 </>)}
           </div>

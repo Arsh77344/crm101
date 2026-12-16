@@ -9,7 +9,7 @@ export function money(n, currency = 'INR') {
 }
 export function when(d, withTime = false) {
   if (!d) return '—';
-  const dt = new Date(d);
+  const dt = new Date(typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d + 'T00:00:00' : d);
   if (Number.isNaN(dt.getTime())) return '—';
   return dt.toLocaleDateString('en-GB', {
     day: 'numeric', month: 'short', year: 'numeric',
@@ -24,7 +24,7 @@ const TONE = {
   'Pending Payment': 'b-amber', Blocked: 'b-amber', Queued: 'b-amber', Paused: 'b-amber', 'Link sent': 'b-amber',
   'In transit': 'b-amber', 'Out for delivery': 'b-amber', 'On loom': 'b-amber', Finishing: 'b-amber', Exchange: 'b-amber',
   Draft: '', Idea: '', Unknown: '', 'To do': '', 'Not booked': '', Pending: '', Normal: '', Low: '',
-  New: 'b-blue', Lead: 'b-blue', Qualified: 'b-blue', Proposal: 'b-blue', Opportunity: 'b-blue',
+  Lead: 'b-blue', Qualified: 'b-blue', Proposal: 'b-blue', Opportunity: 'b-blue',
   Configured: 'b-blue', Completed: 'b-blue', Booked: 'b-blue', 'Picked up': 'b-blue', Created: 'b-blue',
   Commissioned: 'b-blue', High: 'b-amber', Urgent: 'b-red',
   // A conversation, and one message in it. 'Ready to send' is amber on purpose:

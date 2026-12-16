@@ -1,4 +1,5 @@
 'use client';
+import { checkResults } from '@/lib/reliability.mjs';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery, insertRow, removeRow, formValues } from '@/lib/db';
@@ -11,15 +12,14 @@ export default function Links() {
   const [copied, setCopied] = useState('');
 
   const q = useQuery(async (c) => {
-    const [links, products, collections, campaigns, settings] = await Promise.all([
+    const [links, products, collections, campaigns, settings] = checkResults(await Promise.all([
       c.from('links').select('*,products(public_product_name),collections(name),campaigns(campaign_name)')
         .order('created_at', { ascending: false }),
       c.from('products').select('product_id,public_product_name,internal_sku').order('public_product_name'),
       c.from('collections').select('collection_id,name').order('name'),
       c.from('campaigns').select('campaign_id,campaign_name').order('campaign_name'),
       c.from('settings').select('setting_key,setting_value').eq('setting_key', 'whatsapp_number'),
-    ]);
-    if (links.error) throw links.error;
+    ]));
     return { links: links.data || [], products: products.data || [], collections: collections.data || [],
       campaigns: campaigns.data || [], number: settings.data?.[0]?.setting_value || '' };
   }, []);
@@ -57,6 +57,7 @@ export default function Links() {
   }
 
   if (q.loading) return <Page title="Tracked links"><Loading /></Page>;
+  if (q.error) return <Page title="Tracked links"><ErrorNote error={q.error} /><button className="btn" onClick={q.reload}>Retry</button></Page>;
   const total = d.links.reduce((s, l) => s + (l.clicks || 0), 0);
 
   return (

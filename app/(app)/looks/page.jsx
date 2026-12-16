@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, insertRow, updateRow, removeRow } from '@/lib/db';
 import { uploadImage, deleteImage } from '@/lib/upload';
 import { assist, PROVIDERS, NO_KEYS, providerOption, firstWithKey, hasKey } from '@/lib/assist';
@@ -33,9 +33,9 @@ export default function Looks() {
     const [looks, usage, keys] = await Promise.all([
       c.from('looks').select('*').order('look_no', { ascending: true }),
       c.from('look_usage').select('look_id,products_used_on,images_made,last_image_at,products'),
-      assist({ action: 'health' }).catch(() => NO_KEYS),
+      assist({ action: 'health' }).catch(e => ({healthError:'Could not check the AI service. ' + e.message})),
     ]);
-    if (looks.error) throw looks.error;
+    if (looks.error || usage.error) throw looks.error || usage.error;
     const used = {};
     (usage.data || []).forEach((u) => { used[u.look_id] = u; });
     return { looks: looks.data || [], used, keys };
@@ -44,6 +44,9 @@ export default function Looks() {
   const looks = q.data?.looks || [];
   const used = q.data?.used || {};
   const keys = q.data?.keys;
+  useEffect(() => {
+    if (keys) setProvider(current => keys[current] ? current : firstWithKey({...keys,nvidia:false},'gemini'));
+  },[keys]);
   const current = looks.find((l) => l.look_id === sel) || null;
 
   async function add(e) {
@@ -124,7 +127,7 @@ export default function Looks() {
       actions={<button className="btn btn-primary" disabled={busy === 'upload'}
         onClick={() => fileRef.current?.click()}>
         {busy === 'upload' ? 'Uploading…' : 'Add references'}</button>}>
-      <ErrorNote error={q.error || err} />
+      <ErrorNote error={q.error || err || keys?.healthError} />
       <input ref={fileRef} type="file" accept="image/*" multiple onChange={add}
         style={{ display: 'none' }} />
 
@@ -188,14 +191,14 @@ export default function Looks() {
                       </div>);
                   })}
                 </div>
-                {keys && !hasKey(keys, provider) && (
+                {keys && !keys.healthError && !hasKey(keys, provider) && (
                   <div className="small faint" style={{ marginTop: 10 }}>
                     No key for the selected model, so references cannot be read yet.
                   </div>)}
                 <div className="field" style={{ maxWidth: 260, marginTop: 14 }}>
                   <label>Which model reads them</label>
                   <select value={provider} onChange={(e) => setProvider(e.target.value)}>
-                    {PROVIDERS.map(([k]) => (
+                    {PROVIDERS.filter(([k]) => k !== 'nvidia').map(([k]) => (
                       <option key={k} value={k}>{providerOption(k, keys)}</option>))}
                   </select>
                 </div>
@@ -203,7 +206,7 @@ export default function Looks() {
             </div>
 
             {current && (
-              <div className="stack">
+              <div className="stack" key={current.look_id}>
                 <div className="card">
                   <div className="card-head"><h3>#{current.look_no} · {current.name}</h3>
                     <button className="btn btn-ghost btn-sm" onClick={() => setSel(null)}>Close</button></div>

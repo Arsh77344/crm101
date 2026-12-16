@@ -8,6 +8,7 @@ import { Loading, ErrorNote, money } from './ui';
  * cfg: { table, pk, parentKey, title, select, columns, fields, order }
  */
 export default function Children({ cfg, parentId }) {
+  const [busy,setBusy] = useState(false);
   const [err, setErr] = useState('');
   const q = useQuery(async (c) => {
     let query = c.from(cfg.table).select(cfg.select || '*').eq(cfg.parentKey, parentId);
@@ -19,10 +20,15 @@ export default function Children({ cfg, parentId }) {
 
   async function add(e) {
     e.preventDefault();
+    if (busy) return;
+    setBusy(true); setErr('');
     try { await insertRow(cfg.table, { ...formValues(e.target), [cfg.parentKey]: parentId }); e.target.reset(); q.reload(); }
     catch (e2) { setErr(e2.message); }
+    finally { setBusy(false); }
   }
   async function drop(row) {
+    if (busy) return;
+    setBusy(true); setErr('');
     try {
       if (cfg.pkCols) {
         const match = {};
@@ -33,6 +39,7 @@ export default function Children({ cfg, parentId }) {
       }
       q.reload();
     } catch (e2) { setErr(e2.message); }
+    finally { setBusy(false); }
   }
 
   const rows = q.data || [];
@@ -54,7 +61,7 @@ export default function Children({ cfg, parentId }) {
                         : (c.key.split('.').reduce((o, k) => (o ? o[k] : null), r) ?? '—')}
                   </td>))}
                 <td style={{ textAlign: 'right' }}>
-                  <button className="btn btn-sm btn-ghost" onClick={() => drop(r)}>Remove</button></td>
+                  <button className="btn btn-sm btn-ghost" disabled={busy} onClick={() => drop(r)}>Remove</button></td>
               </tr>))}
           </tbody></table></div>
       )}
@@ -70,7 +77,7 @@ export default function Children({ cfg, parentId }) {
             <input key={f.name} name={f.name} type={f.type || 'text'} step={f.step} placeholder={f.label}
               required={f.required} style={{ width: f.width || 120, padding: '7px 10px', borderRadius: 8, border: '1px solid var(--line)' }} />
           )))}
-        <button className="btn btn-sm btn-primary">Add</button>
+        <button disabled={busy} className="btn btn-sm btn-primary">Add</button>
       </form>
     </div>
   );
@@ -78,11 +85,13 @@ export default function Children({ cfg, parentId }) {
 
 function LookupSelect({ field }) {
   const q = useQuery(async (c) => {
-    const { data } = await c.from(field.lookup.table).select(`${field.lookup.pk},${field.lookup.label}`).order(field.lookup.label);
+    const { data, error } = await c.from(field.lookup.table).select(`${field.lookup.pk},${field.lookup.label}`).order(field.lookup.label);
+    if (error) throw error;
     return data || [];
   }, []);
+  if (q.error) return <span role="alert">{field.label} unavailable. <button type="button" onClick={q.reload}>Retry</button><select required aria-label={field.label}><option value="">Unable to load</option></select></span>;
   return (
-    <select name={field.name} required={field.required}
+    <select name={field.name} required={q.loading || field.required}
       style={{ minWidth: field.width || 200, padding: '7px 10px', borderRadius: 8, border: '1px solid var(--line)' }}>
       <option value="">{field.label}…</option>
       {(q.data || []).map((o) => <option key={o[field.lookup.pk]} value={o[field.lookup.pk]}>{o[field.lookup.label]}</option>)}

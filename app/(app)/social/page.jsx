@@ -1,4 +1,5 @@
 'use client';
+import { checkWindow, validatePosts, localDate } from '@/lib/reliability.mjs';
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useQuery, sb, insertRow } from '@/lib/db';
@@ -13,7 +14,7 @@ function Social() {
   const [brief, setBrief] = useState('');
   const [market, setMarket] = useState('');
   const [days, setDays] = useState(7);
-  const [startsOn, setStartsOn] = useState(() => new Date().toISOString().slice(0, 10));
+  const [startsOn, setStartsOn] = useState(() => localDate());
   const [provider, setProvider] = useState('openai');
   const [search, setSearch] = useState(true);
   const [busy, setBusy] = useState('');
@@ -27,9 +28,9 @@ function Social() {
     const [plans, occ, health] = await Promise.all([
       c.from('social_plans').select('*').order('starts_on', { ascending: false }).limit(12),
       loadOccasions(c),
-      runSocial({ action: 'health' }).catch(() => NO_KEYS),
+      runSocial({ action: 'health' }).catch(e => ({healthError:'Could not check the AI service. ' + e.message})),
     ]);
-    return { plans: plans.data || [], occasions: occ, health };
+    return { plans: plans.data || [], historyError:plans.error?.message, occasions: occ, health };
   }, []);
 
   useEffect(() => { if (q.data?.health) setKeys(q.data.health); }, [q.data]);
@@ -42,12 +43,15 @@ function Social() {
   const canSearch = keys?.can_search?.[provider] !== false;
 
   async function makePlan() {
+    if (busy || !ready) return;
     setBusy('planning'); setErr(''); setSaved(null);
     try {
+      checkWindow(startsOn,days);
       const out = await runSocial({
-        action: 'plan', provider, search, days, market, brief,
+        action: 'plan', provider, search, days, market, brief: 'Plan starts on ' + startsOn + ' (day offset 0). ' + brief,
       });
-      setPlan(out.plan || null);
+      validatePosts(out.plan?.posts, days);
+      setPlan({...out.plan, request:{startsOn,days,market,provider,model:out.model || null}});
       setSearched(Boolean(out.searched));
     } catch (e) { setErr(e.message || String(e)); }
     setBusy('');
@@ -56,17 +60,29 @@ function Social() {
   // Approval is the only thing that writes. Until it is pressed the week is a
   // draft nobody but the owner has seen.
   async function approve() {
-    if (!plan) return;
+    if (!plan || busy) return;
+    const {startsOn,days,market,provider,model} = plan.request;
     setBusy('saving'); setErr('');
     try {
-      const row = await insertRow('social_plans', {
+      checkWindow(startsOn,days);
+      validatePosts(plan.posts,days);
+      const row = plan.savedId ? {plan_id:plan.savedId} : await insertRow('social_plans', {
         title: plan.title || `Week of ${startsOn}`,
         market: market || null, starts_on: startsOn, days,
         status: 'Planned', occasion_id: plan.occasion_id || null,
         say: plan.say || null, research: plan.research || [],
-        replies: plan.replies || [], provider, model: null,
+        replies: plan.replies || [], provider, model,
       });
       const planId = row?.plan_id || row?.[0]?.plan_id;
+      if (!planId) throw new Error('Could not confirm the saved plan. Check recent plans before retrying.');
+      setPlan({...plan,savedId:planId});
+      let alreadySaved = false;
+      if (plan.savedId) {
+        const prior = await sb().from('campaign_posts').select('plan_id').eq('plan_id',planId);
+        if (prior.error) throw prior.error;
+        if (prior.data.length && prior.data.length !== plan.posts.length) throw new Error('Some posts already exist. Review the calendar before retrying.');
+        alreadySaved = prior.data.length > 0;
+      }
       const posts = (plan.posts || []).map((x) => {
         const d = new Date(`${startsOn}T09:00:00`);
         d.setDate(d.getDate() + (Number(x.day_offset) || 0));
@@ -80,7 +96,7 @@ function Social() {
           scheduled_for: d.toISOString(), status: 'Idea',
         };
       });
-      if (posts.length) {
+      if (posts.length && !alreadySaved) {
         const { error } = await sb().from('campaign_posts').insert(posts);
         if (error) throw error;
       }
@@ -97,9 +113,9 @@ function Social() {
         <Link className="btn btn-sm" href="/calendar">Content calendar</Link>
         <Link className="btn btn-sm" href="/studio">Campaign studio</Link>
       </>}>
-      <ErrorNote error={q.error || err} />
+      <ErrorNote error={q.error || err || keys?.healthError || q.data?.historyError} />
 
-      {keys && !ready && (
+      {keys && !keys.healthError && !ready && (
         <div className="note warn small" style={{ marginBottom: 14 }}>
           No key for {provider}. Add it in Supabase Edge Function secrets, or pick another below.
         </div>)}
@@ -172,7 +188,7 @@ function Social() {
                 </select>
                 <span className="spacer" />
                 <button className="btn btn-primary btn-sm" onClick={makePlan}
-                  disabled={Boolean(busy) || !ready}>
+                  disabled={Boolean(busy) || !ready || Boolean(plan?.savedId)}>
                   {busy === 'planning' ? 'Working…' : 'Plan the week'}
                 </button>
               </div>
@@ -227,7 +243,7 @@ function Social() {
           ) : (
             <>
               <div className="card">
-                <div className="card-head"><h3>{plan.title || 'The week'}</h3>
+                <div className="card-head"><div><h3>{plan.title || 'The week'}</h3><div className="small">{plan.request.startsOn} · {plan.request.days} days · {plan.request.market || 'All markets'} · {plan.request.provider}</div></div>
                   <Badge>{(plan.posts || []).length} posts</Badge></div>
                 <div className="card-body stack" style={{ gap: 9 }}>
                   {plan.say && <div className="small muted">{plan.say}</div>}
@@ -295,7 +311,7 @@ function Social() {
                   {(plan.posts || []).map((x, i) => (
                     <div key={i} className="group-card" style={{ cursor: 'default' }}>
                       <div className="row wrap" style={{ gap: 6 }}>
-                        <span className="badge b-accent">Day {x.day_offset ?? 0}</span>
+                        <span className="badge b-accent">Day {x.day_offset + 1} · {localDate(x.day_offset, new Date(plan.request.startsOn + 'T12:00:00'))}</span>
                         <span className="badge">{x.channel}{x.placement ? ` / ${x.placement}` : ''}</span>
                       </div>
                       <div className="small" style={{ fontWeight: 600, marginTop: 4 }}>{x.title}</div>

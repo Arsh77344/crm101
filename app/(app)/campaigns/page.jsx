@@ -1,4 +1,5 @@
 'use client';
+import { checkResults } from '@/lib/reliability.mjs';
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -17,14 +18,13 @@ function Campaigns() {
   const [err, setErr] = useState('');
 
   const q = useQuery(async (c) => {
-    const [camps, members, posts, contacts, products] = await Promise.all([
+    const [camps, members, posts, contacts, products] = checkResults(await Promise.all([
       c.from('campaigns').select('*').order('created_at', { ascending: false }),
       c.from('campaign_members').select('campaign_id,member_status,contacts(contact_id,full_name,email,contact_type,lifecycle_stage)'),
       c.from('campaign_posts').select('*,products(public_product_name)').order('scheduled_for'),
       c.from('contactable').select('*').order('full_name'),
       c.from('products').select('product_id,public_product_name').order('public_product_name'),
-    ]);
-    if (camps.error) throw camps.error;
+    ]));
     return { camps: camps.data || [], members: members.data || [], posts: posts.data || [],
       contacts: contacts.data || [], products: products.data || [] };
   }, []);
@@ -57,6 +57,7 @@ function Campaigns() {
   }
 
   if (q.loading) return <Page title="Campaigns"><Loading /></Page>;
+  if (q.error) return <Page title="Campaigns"><ErrorNote error={q.error} /><button className="btn" onClick={q.reload}>Retry</button></Page>;
   const d = q.data;
   const current = id ? d.camps.find((c) => c.campaign_id === id) : null;
 

@@ -1,4 +1,5 @@
 'use client';
+import { checkResults } from '@/lib/reliability.mjs';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery, updateRow, insertRow, formValues } from '@/lib/db';
@@ -11,12 +12,11 @@ const KINDS = ['link_click', 'whatsapp_in', 'whatsapp_out', 'ig_dm', 'showroom_v
 export default function Journey() {
   const [err, setErr] = useState('');
   const q = useQuery(async (c) => {
-    const [contacts, rules, events] = await Promise.all([
+    const [contacts, rules, events] = checkResults(await Promise.all([
       c.from('contacts').select('contact_id,full_name,lifecycle_stage,lead_score'),
       c.from('journey_rules').select('*').order('priority'),
       c.from('journey_events').select('*,contacts(full_name)').order('occurred_at', { ascending: false }).limit(40),
-    ]);
-    if (contacts.error) throw contacts.error;
+    ]));
     return { contacts: contacts.data || [], rules: rules.data || [], events: events.data || [] };
   }, []);
 
@@ -31,6 +31,7 @@ export default function Journey() {
   }
 
   if (q.loading) return <Page title="Customer journey"><Loading /></Page>;
+  if (q.error) return <Page title="Customer journey"><ErrorNote error={q.error} /><button className="btn" onClick={q.reload}>Retry</button></Page>;
   const d = q.data;
   const at = (s) => d.contacts.filter((c) => c.lifecycle_stage === s).length;
   const funnelStages = STAGES.filter((s) => s !== 'Dormant');

@@ -1,4 +1,5 @@
 'use client';
+import { recordPath } from '@/lib/reliability.mjs';
 import { useState } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { useQuery, insertRow, updateRow, removeRow, formValues } from '@/lib/db';
@@ -59,7 +60,8 @@ export default function Crud({ cfg }) {
   const lookups = useQuery(async (c) => {
     const out = {};
     for (const f of lookupDefs) {
-      const { data } = await c.from(f.lookup.table).select(`${f.lookup.pk},${f.lookup.label}`).order(f.lookup.label);
+      const { data, error } = await c.from(f.lookup.table).select(`${f.lookup.pk},${f.lookup.label}`).order(f.lookup.label);
+      if (error) throw error;
       out[f.name] = data || [];
     }
     return out;
@@ -70,14 +72,27 @@ export default function Crud({ cfg }) {
   const list = !term ? all : all.filter((r) =>
     (cfg.search || []).some((k) => String(k.split('.').reduce((o, kk) => (o ? o[kk] : ''), r) ?? '').toLowerCase().includes(term)));
 
-  const editing = id ? (id === 'new' ? {} : all.find((r) => r[cfg.pk] === id) || {}) : null;
+  const selected = all.find(r => String(r[cfg.pk]) === id);
+  // A search link can point beyond the list's 500-row preview.
+  const extra = useQuery(async c => {
+    if (!id || id === 'new' || selected || main.loading || main.error) return null;
+    const { data, error } = await c.from(cfg.table).select(cfg.select || '*').eq(cfg.pk,id).maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('This record is unavailable or has been removed.');
+    return data;
+  }, [id, Boolean(selected), main.loading, main.error]);
+  const found = selected || (String(extra.data?.[cfg.pk]) === id ? extra.data : null);
+  const editing = !id || main.error || lookups.loading || lookups.error ? null : id === 'new' ? {} : found;
 
   function go(nextId) {
-    router.replace(nextId ? `${here}?id=${nextId}` : here, { scroll: false });
+    if (busy && nextId) return;
+    setErr('');
+    router.replace(recordPath(here, nextId, filterValue), { scroll: false });
   }
 
   async function onSubmit(e) {
     e.preventDefault();
+    if (!editing || busy) return;
     setBusy(true); setErr('');
     try {
       const values = formValues(e.target);
@@ -106,7 +121,9 @@ export default function Crud({ cfg }) {
           </button>)}
         <button className="btn btn-primary" onClick={() => go('new')}>New {cfg.singular}</button>
       </>}>
-      <ErrorNote error={main.error || err} />
+      <ErrorNote error={main.error || lookups.error || extra.error || err} />
+      {(main.error || lookups.error || extra.error) && <button className="btn" onClick={()=>{main.reload();lookups.reload();extra.reload();}}>Retry</button>}
+      {id && !editing && !main.error && !lookups.error && !extra.error && <Loading />}
       {/* A page may put something of its own above the table — a courier panel,
           a connection warning — without leaving the shared layout. */}
       {cfg.banner}
@@ -141,8 +158,8 @@ export default function Crud({ cfg }) {
 
       <div className="grid" style={{ gridTemplateColumns: editing ? '1fr 360px' : '1fr' }}>
         <div className="card">
-          {main.loading ? <Loading /> : list.length === 0 ? (
-            <Empty title={cfg.emptyTitle || 'Nothing here yet'} hint={cfg.emptyHint}>
+          {main.error ? null : main.loading ? <Loading /> : list.length === 0 ? (
+            <Empty title={term ? 'No matching records' : cfg.emptyTitle || 'Nothing here yet'} hint={cfg.emptyHint}>
               <button className="btn btn-primary" onClick={() => go('new')}>New {cfg.singular}</button>
             </Empty>
           ) : (
@@ -163,7 +180,7 @@ export default function Crud({ cfg }) {
         </div>
 
         {editing && (
-          <div className="panel">
+          <div key={id} className="panel">
             <form className="card" onSubmit={onSubmit}>
               <div className="card-head"><h3>{id === 'new' ? `New ${cfg.singular}` : `Edit ${cfg.singular}`}</h3>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => go(null)}>Close</button></div>
@@ -178,8 +195,10 @@ export default function Crud({ cfg }) {
                       <SpokenArea name={f.name} defaultValue={editing[f.name] ?? ''}
                         placeholder={f.placeholder} />
                     ) : f.lookup ? (
-                      <select name={f.name} defaultValue={editing[f.name] ?? ''}>
+                      <select name={f.name} required={f.required} defaultValue={editing[f.name] ?? ''}>
                         <option value="">—</option>
+                        {editing[f.name] != null && !(lookups.data?.[f.name] || []).some(o=>String(o[f.lookup.pk])===String(editing[f.name])) &&
+                          <option value={editing[f.name]}>Current selection · {editing[f.name]}</option>}
                         {(lookups.data?.[f.name] || []).map((o) => (
                           <option key={o[f.lookup.pk]} value={o[f.lookup.pk]}>{o[f.lookup.label]}</option>
                         ))}

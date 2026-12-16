@@ -1,4 +1,5 @@
 'use client';
+import { localDate } from '@/lib/reliability.mjs';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useQuery, insertRow } from '@/lib/db';
@@ -21,14 +22,16 @@ export default function Agents() {
   const [running, setRunning] = useState(false);
   const [report, setReport] = useState(null);
   const [err, setErr] = useState('');
+  const [saving, setSaving] = useState(null);
+  const locked = running || saving !== null;
   const [added, setAdded] = useState([]);
 
   const q = useQuery(async (c) => {
     const [runs, keys] = await Promise.all([
       c.from('agent_runs').select('*').order('created_at', { ascending: false }).limit(20),
-      runAgent({ action: 'health' }).catch(() => NO_KEYS),
+      runAgent({ action: 'health' }).catch(e => ({healthError:'Could not check the AI service. ' + e.message})),
     ]);
-    return { runs: runs.data || [], keys };
+    return { runs: runs.data || [], keys, historyError:runs.error?.message };
   }, []);
 
   const keys = q.data?.keys;
@@ -39,9 +42,11 @@ export default function Agents() {
   const meta = DEPARTMENTS.find((d) => d[0] === dept);
 
   async function run() {
+    if (locked) return;
     setRunning(true); setErr(''); setReport(null); setAdded([]);
     try {
       const out = await runAgent({ action: 'run', department: dept, provider });
+      if (!out.result || !Array.isArray(out.result.actions ?? []) || !Array.isArray(out.result.findings ?? [])) throw new Error('Incomplete agent report. Please retry.');
       setReport(out.result);
       q.reload();
     } catch (e) { setErr(e.message || String(e)); }
@@ -49,19 +54,22 @@ export default function Agents() {
   }
 
   async function accept(action, i) {
+    if (locked || added.includes(i)) return;
+    setSaving(i); setErr('');
     try {
       await insertRow('tasks', {
         title: action.title,
         detail: `${action.detail}\n\nRaised by the ${meta[1]} agent.`,
         priority: ['Low', 'Normal', 'High', 'Urgent'].includes(action.priority) ? action.priority : 'Normal',
         due_on: action.due_in_days != null
-          ? new Date(Date.now() + Number(action.due_in_days) * 864e5).toISOString().slice(0, 10)
+          ? localDate(action.due_in_days)
           : null,
         status: 'To do',
         raised_by: `${meta[1]} agent`,
       });
       setAdded((a) => [...a, i]);
     } catch (e) { setErr(e.message || String(e)); }
+    finally { setSaving(null); }
   }
 
   const past = (q.data?.runs || []).filter((r) => r.department === dept);
@@ -70,11 +78,11 @@ export default function Agents() {
     <Page title="Department agents"
       sub="Each one reads its own part of the business and tells you what needs doing."
       actions={<Link className="btn" href="/tasks">Tasks</Link>}>
-      <ErrorNote error={q.error || err} />
+      <ErrorNote error={q.error || err || keys?.healthError || q.data?.historyError} />
 
       <div className="kpi-row" style={{ marginBottom: 16 }}>
         {DEPARTMENTS.map(([key, title, ico, blurb]) => (
-          <button key={key} className="card stat" onClick={() => { setDept(key); setReport(null); }}
+          <button key={key} disabled={locked} className="card stat" onClick={() => { setDept(key); setReport(null); }}
             style={{ textAlign: 'left', cursor: 'pointer',
               borderColor: dept === key ? 'var(--accent)' : 'var(--line)',
               background: dept === key ? 'var(--accent-wash)' : 'var(--panel)' }}>
@@ -122,9 +130,9 @@ export default function Agents() {
                           {a.due_in_days != null
                             ? when(new Date(Date.now() + Number(a.due_in_days) * 864e5)) : '—'}</td>
                         <td style={{ textAlign: 'right' }}>
-                          <button className="btn btn-sm" disabled={added.includes(i)}
+                          <button className="btn btn-sm" disabled={locked || added.includes(i)}
                             onClick={() => accept(a, i)}>
-                            {added.includes(i) ? 'Added' : 'Add as task'}</button></td>
+                            {saving === i ? 'Saving…' : added.includes(i) ? 'Added' : 'Add as task'}</button></td>
                       </tr>))}
                     {(report.actions || []).length === 0 && (
                       <tr><td colSpan="4" className="small muted">Nothing to do right now.</td></tr>)}
@@ -162,10 +170,10 @@ export default function Agents() {
             <div className="card-head"><h3>Run</h3></div>
             <div className="card-body">
               <div className="field"><label>Department</label>
-                <select value={dept} onChange={(e) => { setDept(e.target.value); setReport(null); }}>
+                <select disabled={locked} value={dept} onChange={(e) => { setDept(e.target.value); setReport(null); }}>
                   {DEPARTMENTS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></div>
               <div className="field"><label>Which model</label>
-                <select value={provider} onChange={(e) => setProvider(e.target.value)}>
+                <select disabled={locked} value={provider} onChange={(e) => setProvider(e.target.value)}>
                   {PROVIDERS.map(([k]) => (
                     <option key={k} value={k}>{providerOption(k, keys)}</option>))}
                 </select>
@@ -177,9 +185,9 @@ export default function Agents() {
             </div>
             <div className="card-foot">
               <button className="btn btn-primary" style={{ width: '100%' }}
-                onClick={run} disabled={running || !keyFor(provider)}>
+                onClick={run} disabled={locked || !keyFor(provider)}>
                 {running ? 'Working…' : `Run the ${meta[1].toLowerCase()} agent`}</button>
-              {keys && !keyFor(provider) && (
+              {keys && !keys.healthError && !keyFor(provider) && (
                 <div className="small faint" style={{ marginTop: 6 }}>
                   No key for {providerLabel(provider)} yet.</div>)}
             </div>

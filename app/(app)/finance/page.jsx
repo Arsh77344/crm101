@@ -1,10 +1,11 @@
 'use client';
+import { checkResults } from '@/lib/reliability.mjs';
 import { useQuery } from '@/lib/db';
 import { Page, Stat, Loading, ErrorNote, money } from '@/components/ui';
 
 export default function Finance() {
   const q = useQuery(async (c) => {
-    const [payments, expenses, orders, shipments, margin, payables, returns] = await Promise.all([
+    const [payments, expenses, orders, shipments, margin, payables, returns] = checkResults(await Promise.all([
       c.from('payments').select('amount,fee,status,created_at,paid_at'),
       c.from('expenses').select('amount,category,spent_on'),
       c.from('orders').select('total,order_status,ordered_at'),
@@ -12,15 +13,14 @@ export default function Finance() {
       c.from('line_margin').select('revenue,payable,contribution,order_status,ordered_at,brand_name'),
       c.from('payables').select('amount,status'),
       c.from('returns').select('amount,reverse_logistics_cost,resolution'),
-    ]);
-    if (payments.error) throw payments.error;
+    ]));
     return { payments: payments.data || [], expenses: expenses.data || [],
       orders: orders.data || [], shipments: shipments.data || [],
       margin: margin.data || [], payables: payables.data || [], returns: returns.data || [] };
   }, []);
 
   if (q.loading) return <Page title="Profit & loss"><Loading /></Page>;
-  if (q.error) return <Page title="Profit & loss"><ErrorNote error={q.error} /></Page>;
+  if (q.error) return <Page title="Profit & loss"><ErrorNote error={q.error} /><button className="btn" onClick={q.reload}>Retry</button></Page>;
   const d = q.data;
 
   const months = [];
