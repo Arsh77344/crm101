@@ -41,6 +41,16 @@ AI requests use the configured provider and may incur usage charges.
 
 The `competitor-scan` Edge Function is deployed separately from GitHub Pages.
 
+## Records and planning
+
+Search opens a record directly, including records outside the initial list.
+The social planner shows the dates of each generated draft. To change its dates,
+generate a new plan before approval. If calendar storage fails, retry the
+same plan to reuse its saved header.
+
+Settings exports the 26 listed core tables visible to your role. A read failure
+stops the export so a partial file is not mistaken for a complete one.
+
 ## Roles
 
 `owner` · everything, including roles and settings
