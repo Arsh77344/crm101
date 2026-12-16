@@ -27,11 +27,14 @@ browser. No server to run or pay for.
 **Make & spend** — weavers and suppliers, expenses, profit and loss
 **Run** — tasks, automations, integrations, team and roles, settings
 
-Light and dark mode, switched from the bottom of the sidebar.
+Choose Light or Dark at the top of the sidebar, or use the sun and moon buttons on mobile. Your choice is saved in this browser.
 
 ## Competitor analysis
 
-Under Measurement → Competitors, select a competitor and choose **Read their site**.
+Under Measurement → Competitors, use **Category overview** to compare brand groups,
+category counts and recent scan activity. Search for a competitor and choose **Read their site**.
+The profile compares word counts across successful reads of the same URL.
+These figures describe page content and research activity. Sales and traffic remain unknown.
 After a successful read, **Generate insights** suggests experiments and metrics
 with supporting scan excerpts. Use **Save to Observations** to keep a report.
 AI requests use the configured provider and may incur usage charges.
