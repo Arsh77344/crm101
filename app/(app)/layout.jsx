@@ -17,6 +17,7 @@ export default function WorkspaceLayout({ children }) {
   const [navOpen, setNavOpen] = useState(false);
   // Which sections stand open. Remembered the way the theme already is, so the
   // rail looks the same on the next visit.
+  const [closedPath, setClosedPath] = useState(null);
   const [open, setOpen] = useState([]);
 
   useEffect(() => {
@@ -31,8 +32,18 @@ export default function WorkspaceLayout({ children }) {
     if (!loading && !user) router.replace('/login');
   }, [loading, user, router]);
 
-  function toggleTheme() {
-    const next = theme === 'dark' ? 'light' : 'dark';
+  useEffect(() => {
+    setClosedPath(null);
+    setNavOpen(false);
+  }, [path]);
+
+  useEffect(() => {
+    function close(event) { if (event.key === 'Escape') setNavOpen(false); }
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, []);
+
+  function toggleTheme(next) {
     setTheme(next);
     document.documentElement.setAttribute('data-theme', next);
     try { localStorage.setItem('cos-theme', next); } catch { /* ignore */ }
@@ -62,27 +73,39 @@ export default function WorkspaceLayout({ children }) {
   return (
     <LightboxProvider>
     <div className="shell">
+      <a className="skip-main" href="#main-content">Skip to content</a>
       <aside className="sidebar">
+        <div className="rail-head">
         <Link href="/" className="brand" onClick={() => setNavOpen(false)}>
           <div className="brand-mark">Z</div>
           <div><span className="brand-name">Zarivia</span><span className="brand-sub">Business workspace</span></div>
         </Link>
-        <button className="menu-btn" onClick={() => setNavOpen((v) => !v)} aria-label="Menu">☰ Menu</button>
-        <nav className={`nav ${navOpen ? 'show' : ''}`}>
-          <Link href={HOME[0]} className={`nav-home ${here === '/' ? 'on' : ''}`}
+        <div className="mode-switch" role="group" aria-label="Appearance">
+          {['light','dark'].map(mode => (
+            <button type="button" key={mode} aria-label={mode === 'light' ? 'Light mode' : 'Dark mode'}
+              aria-pressed={theme === mode} onClick={() => toggleTheme(mode)}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                {mode === 'light' ? <><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></>
+                  : <path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/>}
+              </svg>
+              <span>{mode === 'light' ? 'Light' : 'Dark'}</span>
+            </button>))}
+        </div>
+        <button className="menu-btn" aria-controls="workspace-nav" aria-expanded={navOpen} onClick={() => setNavOpen(v => !v)}>{navOpen ? 'Close' : 'Menu'}</button>
+        </div>
+        <nav id="workspace-nav" aria-label="Workspace" className={`nav ${navOpen ? 'show' : ''}`}>
+          <Link href={HOME[0]} aria-current={here === '/' ? 'page' : undefined} className={`nav-home ${here === '/' ? 'on' : ''}`}
             onClick={() => setNavOpen(false)}>
             <span className="ico"><Icon name={HOME[2]} /></span>{HOME[1]}
           </Link>
 
           {NAV.map(([group, items]) => {
-            // The section holding the page you are on is open whether or not you
-            // opened it, so you can always see where you are.
             const live = group === current;
-            const shown = live || open.includes(group);
+            const shown = live ? closedPath !== here : open.includes(group);
             return (
               <div className="nav-sec" key={group}>
                 <button type="button" className={`nav-sec-head ${shown ? 'open' : ''}`}
-                  aria-expanded={shown} onClick={() => toggleSection(group)}>
+                  aria-expanded={shown} onClick={() => live ? setClosedPath(shown ? here : null) : toggleSection(group)}>
                   <span className="caret" aria-hidden="true">{shown ? '▾' : '▸'}</span>
                   <span className="nav-sec-name">{group}</span>
                   {!shown && <span className="nav-sec-n">{items.length}</span>}
@@ -91,7 +114,7 @@ export default function WorkspaceLayout({ children }) {
                 {shown && (
                   <div className="nav-sec-body">
                     {items.map(([href, label, ico]) => (
-                      <Link key={href} href={href} className={here.startsWith(href) ? 'on' : ''}
+                      <Link key={href} href={href} aria-current={here === href ? 'page' : undefined} className={here === href || here.startsWith(href + '/') ? 'on' : ''}
                         onClick={() => setNavOpen(false)}>
                         <span className="ico"><Icon name={ico} /></span>{label}
                       </Link>
@@ -114,14 +137,11 @@ export default function WorkspaceLayout({ children }) {
             </div>
           </div>
           <div className="foot-acts">
-            <button className="theme-btn" onClick={toggleTheme}>
-              {theme === 'dark' ? 'Light mode' : 'Dark mode'}
-            </button>
             <button className="theme-btn" onClick={signOut}>Sign out</button>
           </div>
         </div>
       </aside>
-      <main className="main">
+      <main className="main" id="main-content" tabIndex={-1}>
         {children}
       </main>
     </div>
