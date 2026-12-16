@@ -118,13 +118,26 @@ def run():
         if on != ["Tasks"]:
             bad.append(f"marked as current: {on}, expected ['Tasks']")
 
-        # 6. A section can be shut again — but not the one you are in.
+        # 6. A section can be shut again, the one you are in included -- that is
+        # deliberate, so a long rail can be collapsed down to what you want to
+        # see. The property that has to survive it is that collapsing is
+        # temporary: arriving somewhere always shows you where you are. Without
+        # that, one stray click hides your own location until you find the
+        # section again by name.
         pg.get_by_role("button", name=re.compile("Marketing")).click(); pg.wait_for_timeout(300)
         if "Campaigns" in " ".join(links()):
             bad.append("clicking an open section did not shut it")
         pg.get_by_role("button", name=re.compile("Workspace")).click(); pg.wait_for_timeout(300)
+        shut_here = "Tasks" not in " ".join(links())
+        # ...now go somewhere else and come back to a page in that section.
+        pg.goto(BASE + "/products/", wait_until="networkidle", timeout=20000)
+        pg.wait_for_timeout(700)
+        pg.goto(BASE + "/tasks/", wait_until="networkidle", timeout=20000)
+        pg.wait_for_timeout(700)
         if "Tasks" not in " ".join(links()):
-            bad.append("the section holding the current page can be shut, hiding where you are")
+            bad.append("the section holding the current page stays shut after navigating to it, "
+                       "so the rail never shows you where you are"
+                       + (" (it was collapsed by hand first)" if shut_here else ""))
 
         # 7. Ctrl K jumps to a page by name.
         pg.keyboard.press("Control+k"); pg.wait_for_timeout(400)

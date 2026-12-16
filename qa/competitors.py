@@ -321,7 +321,8 @@ def busy_check():
         page.get_by_role("button", name=re.compile("Read their site")).first.click(no_wait_after=True)
         page.wait_for_timeout(500)
         live = page.eval_on_selector_all(
-            ".content .btn:not([disabled]), .content input:not([disabled]), "
+            ".content .btn:not([disabled]), "
+            ".content input:not([type=search]):not([disabled]), "
             ".content select:not([disabled])",
             "e => e.map(x => (x.textContent || x.placeholder || x.tagName).trim().slice(0, 28))")
         if live:

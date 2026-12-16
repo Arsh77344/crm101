@@ -46,6 +46,19 @@ if [ -n "$blind" ]; then
 fi
 
 fail=0
+
+# The node tests that came with the competitor work: pure modules, no browser.
+# Run here so there is one command that covers everything rather than two that
+# each cover half.
+if ls tests/*.mjs >/dev/null 2>&1; then
+  if node --test tests/*.mjs >/tmp/qa-node.log 2>&1; then
+    printf '%-18s %s\n' "tests/*.mjs" "$(grep -E '^# pass' /tmp/qa-node.log | head -1) node tests"
+  else
+    printf '%-18s %s\n' "tests/*.mjs" "FAILED — see /tmp/qa-node.log"
+    fail=1
+  fi
+fi
+
 # A suite that fails prints its summary line and every problem under it, not
 # just whichever line happened to come last.
 run_one() {

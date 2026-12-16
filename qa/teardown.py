@@ -22,6 +22,29 @@ SRC = os.path.join(ROOT, "supabase/functions/competitor-scan/index.ts")
 problems = []
 
 
+def _slice(start_marker, end_marker):
+    text = open(SRC, encoding="utf-8").read()
+    try:
+        return text[text.index(start_marker):text.index(end_marker)]
+    except ValueError:
+        raise SystemExit("teardown.py could not find %r..%r in competitor-scan; the file was "
+                         "reordered, so fix the slice rather than this message."
+                         % (start_marker, end_marker))
+
+
+def _run_js(source):
+    open("/tmp/_slice.ts", "w", encoding="utf-8").write(source)
+    out = subprocess.run(["npx", "--yes", "esbuild", "/tmp/_slice.ts", "--loader:.ts=ts",
+                          "--format=cjs", "--platform=node", "--log-level=error",
+                          "--outfile=/tmp/_slice.cjs"], cwd=ROOT, capture_output=True, text=True)
+    if out.returncode:
+        raise SystemExit("teardown.py could not compile a slice:\n" + out.stderr[:800])
+    res = subprocess.run(["node", "/tmp/_slice.cjs"], capture_output=True, text=True)
+    if res.returncode:
+        raise SystemExit("teardown.py could not run a slice:\n" + res.stderr[:800])
+    return json.loads(res.stdout)
+
+
 def pure_source():
     """`const UA` to `const json`, which is contiguous and is all the parsing."""
     text = open(SRC, encoding="utf-8").read()
@@ -166,6 +189,43 @@ def run():
     body_craft = [t["term"] for t in got["body_terms"] if t["craft"]]
     if body_craft and body[:len(body_craft)] != body_craft:
         problems.append("craft words did not sort above the rest in the body: %r" % body[:8])
+
+    # --- the guard on which addresses may be read ------------------------
+    #
+    # publicSite() decides what the scanner is allowed to fetch, and readPage()
+    # re-runs it on every redirect hop, so a competitor redirecting to an
+    # internal address is caught rather than followed. It is the one piece of
+    # this function where a silent regression is a security problem rather than
+    # a wrong number, and it had no test.
+    guard = _slice("function publicSite(", "async function readPage(")
+    probe = guard + """
+const out = [];
+for (const c of %s) {
+  try { publicSite(c); out.push([c, true]); } catch { out.push([c, false]); }
+}
+console.log(JSON.stringify(out));
+"""
+    allow = ["https://ekaya.in", "http://example.com/path", "https://sub.domain.co.uk/x?y=1"]
+    deny = [
+        "http://localhost", "http://localhost:3000", "http://127.0.0.1", "http://127.0.0.1:8000",
+        # the cloud metadata endpoint, which is the address an SSRF is usually aimed at
+        "http://169.254.169.254/latest/meta-data/",
+        "http://10.0.0.5", "http://192.168.1.1", "http://172.16.0.1", "http://[::1]",
+        "https://metadata.google.internal", "https://box.local", "https://x.lan", "https://y.home",
+        # a port, and credentials smuggled into the authority
+        "https://example.com:8080", "https://user:pass@example.com",
+        # a bare host with no dot, and an address written in hex or decimal
+        "http://intranet", "https://0x7f000001", "http://2130706433",
+        # not the web at all
+        "file:///etc/passwd", "ftp://example.com", "gopher://example.com",
+    ]
+    verdicts = dict(_run_js(probe % json.dumps(allow + deny)))
+    for url in allow:
+        if verdicts.get(url) is not True:
+            problems.append("publicSite rejects the ordinary public address %s" % url)
+    for url in deny:
+        if verdicts.get(url) is not False:
+            problems.append("publicSite ACCEPTS %s — the scanner could be pointed at it" % url)
 
     print("=== teardown: %d problem(s) in %d terms across %d placements ==="
           % (len(problems), len(rows), len({r["placement"] for r in rows})))
