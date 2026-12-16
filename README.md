@@ -29,6 +29,15 @@ browser. No server to run or pay for.
 
 Light and dark mode, switched from the bottom of the sidebar.
 
+## Competitor analysis
+
+Under Measurement → Competitors, select a competitor and choose **Read their site**.
+After a successful read, **Generate insights** suggests experiments and metrics
+with supporting scan excerpts. Use **Save to Observations** to keep a report.
+AI requests use the configured provider and may incur usage charges.
+
+The `competitor-scan` Edge Function is deployed separately from GitHub Pages.
+
 ## Roles
 
 `owner` · everything, including roles and settings
