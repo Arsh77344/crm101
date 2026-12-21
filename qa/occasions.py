@@ -288,7 +288,10 @@ def run():
             picked = first.inner_text().strip()
             first.click()
             pg.wait_for_timeout(250)
-            draft = pg.eval_on_selector("textarea", "e => e.value")
+            # By name, not by tag. The campaign planner added two textareas
+            # above the composer, so "the first textarea" silently became the
+            # planner's focus field and this read an empty string from it.
+            draft = pg.eval_on_selector('textarea[name="campaign-message"]', "e => e.value")
             if picked not in draft:
                 bad.append(f"clicking {picked!r} does not put it in the brief ({draft!r})")
             # and the nearest occasion is the one offered first

@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import LookPicker from '@/components/LookPicker';
 import Link from 'next/link';
 import { useQuery, insertRow, updateRow } from '@/lib/db';
 import { uploadImage, deleteImage, renameImage, altFor, nameFor } from '@/lib/upload';
@@ -676,23 +677,21 @@ export default function Launch() {
                         </div>)
                       : (
                         <>
-                          <select value={imagery.look_id} data-pick="look"
-                            onChange={(e) => setImagery({ ...imagery, look_id: e.target.value,
-                              set_id: e.target.value ? imagery.set_id
-                                : (imagery.set_id === 'look' ? '' : imagery.set_id) })}>
-                            <option value="">Choose a look…</option>
-                            {(q.data?.looks || []).map((l) => {
-                              const u = (q.data?.lookUse || {})[l.look_id];
-                              return (
-                                <option key={l.look_id} value={l.look_id}>
-                                  {`#${l.look_no} · ${l.name}`}
-                                  {l.summary ? ` — ${l.summary}` : ''}
-                                  {u?.images_made
-                                    ? ` [used on ${u.products_used_on} piece${u.products_used_on === 1 ? '' : 's'}]`
-                                    : ' [unused]'}
-                                </option>);
-                            })}
-                          </select>
+                          {/* Was a <select> of names. With a hundred looks a
+                              name tells you nothing, so the same two were
+                              chosen every time and the rest never were. */}
+                          <div data-pick="look">
+                            <LookPicker
+                              looks={q.data?.looks || []}
+                              usage={q.data?.lookUse || {}}
+                              value={imagery.look_id}
+                              disabled={busy}
+                              compact
+                              pick={(id) => setImagery({ ...imagery, look_id: id,
+                                set_id: id ? imagery.set_id
+                                  : (imagery.set_id === 'look' ? '' : imagery.set_id) })}
+                            />
+                          </div>
                           <span className="hint">
                             Each frame is a different angle of the same scene. The first sets the
                             woman and the location; the rest are given that frame so the set holds

@@ -6,6 +6,9 @@ import { assist, PROVIDERS, NO_KEYS, providerOption, firstWithKey, hasKey } from
 import { Page, Badge, Empty, Loading, ErrorNote, when } from '@/components/ui';
 import { useLightbox } from '@/components/Lightbox';
 import Dictate from '@/components/Dictate';
+import { LookFilters } from '@/components/LookPicker';
+import { decorate, sortLooks, filterLooks, categoriesOf, usageLine, LOOK_CATEGORIES }
+  from '@/lib/looks';
 
 // What the reading produces. Editable by hand: this text, not the picture, is what
 // every future shoot is built from, so a wrong line here spreads.
@@ -23,6 +26,12 @@ const READ_FIELDS = [
 export default function Looks() {
   const fileRef = useRef(null);
   const [sel, setSel] = useState(null);
+  // The same controls the launch page uses, driven by the same functions, so
+  // 'unused first' means the identical thing in both places.
+  const [text, setText] = useState('');
+  const [category, setCategory] = useState('');
+  const [onlyUsed, setOnlyUsed] = useState('');
+  const [by, setBy] = useState('fresh');
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
   const [provider, setProvider] = useState('gemini');
@@ -43,6 +52,10 @@ export default function Looks() {
 
   const looks = q.data?.looks || [];
   const used = q.data?.used || {};
+  const rich = decorate(looks, used);
+  const cats = categoriesOf(rich);
+  const unusedCount = rich.filter((l) => !l.used).length;
+  const shown = sortLooks(filterLooks(rich, { text, category, used: onlyUsed }), by);
   const keys = q.data?.keys;
   useEffect(() => {
     if (keys) setProvider(current => keys[current] ? current : firstWithKey({...keys,nvidia:false},'gemini'));
@@ -147,8 +160,16 @@ export default function Looks() {
               <div className="card-head"><h3>References</h3>
                 <span className="small faint">{ready} of {looks.length} read</span></div>
               <div className="card-body">
-                <div className="look-list">
-                  {looks.map((l) => {
+                <LookFilters state={{ text, category, used: onlyUsed, by }}
+                  set={{ setText, setCategory, setUsed: setOnlyUsed, setBy }}
+                  cats={cats} total={rich.length} unused={unusedCount} gallery={false} />
+                {shown.length === 0 && looks.length > 0 && (
+                  <p className="muted" style={{ marginTop: 12 }}>
+                    No look matches that. {looks.length} in the gallery.
+                  </p>
+                )}
+                <div className="look-list" style={{ marginTop: 10 }}>
+                  {shown.map((l) => {
                     const u = used[l.look_id] || {};
                     const on = (u.products || []).map((x) => x.name).filter(Boolean);
                     return (
@@ -224,6 +245,20 @@ export default function Looks() {
                         onBlur={(e) => save(current, { summary: e.target.value })} />
                       <span className="hint">What you would say to describe the shot. This is what
                         shows beside the number everywhere else.</span></div>
+                    {/* Category was in the table and on no screen, so every look
+                        had none and "looks that suit this kind of piece" could
+                        never work. A list rather than free text, because a
+                        filter built on typed-in strings fills up with near
+                        misses. */}
+                    <div className="field"><label>Suits</label>
+                      <select value={current.category || ''}
+                        onChange={(e) => save(current, { category: e.target.value || null })}>
+                        <option value="">Not set yet</option>
+                        {LOOK_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                      </select>
+                      <span className="hint">
+                        What kind of piece this look suits. The launch page filters on it.
+                      </span></div>
                     <div className="grid g2">
                       <div className="field"><label>Whose photograph</label>
                         <select value={current.source}

@@ -6,6 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright
 from fixtures import ROWS as FIX
 
+SAY = 'textarea[name="campaign-message"]'
 BASE = os.environ.get("QA_BASE", "http://127.0.0.1:9804/crm101")
 USER = {"id": "11111111-1111-1111-1111-111111111111", "email": "owner@test.local",
         "aud": "authenticated", "role": "authenticated", "app_metadata": {}, "user_metadata": {}}
@@ -76,14 +77,16 @@ def run():
         # 2. it adds to what is already typed, rather than replacing it
         pg.goto(BASE + "/studio/", wait_until="networkidle", timeout=20000)
         pg.wait_for_timeout(700)
-        pg.fill("textarea", "Push the blue pieces")
+        # Named: the campaign planner put two textareas above the composer, and a
+        # bare `textarea` selector silently takes the first one.
+        pg.fill(SAY, "Push the blue pieces")
         pg.query_selector(".dictate button").click()
         pg.wait_for_timeout(400)
         if not pg.evaluate("window.__listening"):
             bad.append("pressing the microphone did not start listening")
         pg.evaluate("window.__rec.say('before wedding season')")
         pg.wait_for_timeout(400)
-        said = pg.input_value("textarea")
+        said = pg.input_value(SAY)
         if said != "Push the blue pieces before wedding season":
             bad.append(f"dictation produced {said!r}")
 

@@ -5,6 +5,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright
 
 BASE = os.environ.get("QA_BASE", "http://127.0.0.1:9804/crm101")
+
+# The composer, by name. The campaign planner put two more textareas above
+# it, so "the textarea" stopped being unambiguous and this filled the
+# planner's focus field instead.
+SAY = 'textarea[name="campaign-message"]'
 USER = {"id": "11111111-1111-1111-1111-111111111111", "email": "owner@test.local",
         "aud": "authenticated", "role": "authenticated", "app_metadata": {}, "user_metadata": {}}
 SESSION = {"access_token": "fake", "token_type": "bearer", "expires_in": 3600,
@@ -156,7 +161,7 @@ def run():
         if "Which market is this for" not in txt:
             bad.append("the studio does not ask which market the campaign is for")
         pg.fill("input[placeholder*='South India']", "South India")
-        pg.fill("textarea", "Push the blue pieces before wedding season, 15000, two weeks.")
+        pg.fill(SAY, "Push the blue pieces before wedding season, 15000, two weeks.")
         pg.get_by_role("button", name="Send").click()
         pg.wait_for_timeout(2500)
         sent = state["sent"][0] if state["sent"] else {}

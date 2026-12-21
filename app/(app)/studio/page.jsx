@@ -270,7 +270,11 @@ export default function Studio() {
               <CampaignPlanner key={JSON.stringify([resetPlan, sel, plan])}
                 saved={plan} submit={values => send(undefined, values)}
                 disabled={Boolean(busy) || !ready || (sel && m.loading)} />)}
-            <textarea disabled={Boolean(busy)} value={draft} onChange={(e) => setDraft(e.target.value)}
+            {/* Named, because it is no longer the only textarea on the page:
+                the planning form above adds two, and anything looking for
+                "the message box" by tag now finds the wrong one. */}
+            <textarea aria-label="Message to the campaign agent" name="campaign-message"
+              disabled={Boolean(busy)} value={draft} onChange={(e) => setDraft(e.target.value)}
               placeholder={thread ? 'Reply, or tell it what to change…'
                 : 'What are you trying to sell, and to whom?'}
               style={{ minHeight: 64, width: '100%', padding: '8px 10px',

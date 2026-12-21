@@ -208,13 +208,15 @@ def run():
             # the look picker only appears once an editorial frame is asked for
             counts["Editorial"].select_option("1")
             pg.wait_for_timeout(400)
-            picker = pg.query_selector_all('select[data-pick="look"]')
-            if not picker:
+            # A grid of cards with a thumbnail each, not a list of names: the
+            # names alone were what could not be chosen from at a hundred pieces.
+            cards = pg.query_selector_all('[data-pick="look"] .look-card')
+            if not cards:
                 bad.append("no look picker appeared once an editorial frame was asked for")
+            elif not pg.query_selector_all('[data-pick="look"] .look-thumb'):
+                bad.append("the look picker shows names with no thumbnail beside them")
             else:
-                vals = [o.get_attribute("value") for o in picker[0].query_selector_all("option")
-                        if (o.get_attribute("value") or "")]
-                picker[0].select_option(vals[0])
+                cards[0].click()
                 pg.wait_for_timeout(300)
                 setsel = pg.query_selector_all('select[data-pick="set"]')
                 if not setsel:

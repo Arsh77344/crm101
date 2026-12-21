@@ -434,6 +434,32 @@ option{background:var(--panel);color:var(--ink)}
 /* The chart tooltip. It sets left/top inline, so without a position it was
    laid out in normal flow and appeared under the chart instead of at the
    cursor -- the inline coordinates were simply ignored. */
+/* The look picker, shared by the launch page and the gallery. A thumbnail is
+   the whole point: a hundred looks listed by name are unreadable, and the same
+   two get chosen every time because nobody can tell the rest apart. */
+.look-grid{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));
+  max-height:340px;overflow-y:auto;padding:2px}
+.look-card{display:flex;gap:9px;align-items:flex-start;text-align:left;width:100%;
+  padding:7px;border:1px solid var(--line);border-radius:var(--r-sm);
+  background:var(--panel);cursor:pointer;font:inherit;color:inherit}
+.look-card:hover{border-color:var(--accent)}
+.look-card.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.look-card[disabled]{opacity:.55;cursor:default}
+div.look-card{cursor:default}
+/* Scoped under .look-card. The gallery already styles .look-thumb, .look-name
+   and .look-sum, and these rules come later in the file, so unscoped they
+   silently resized the gallery's own thumbnails from 54x68 to 52x52 and
+   lightened its names. */
+.look-card .look-thumb{width:52px;height:52px;flex:0 0 52px;border-radius:var(--r-sm);
+  object-fit:cover;background:var(--bg)}
+.look-card .look-thumb-none{display:block;border:1px dashed var(--line)}
+.look-card .look-meta{display:flex;flex-direction:column;gap:2px;min-width:0}
+.look-card .look-name{font-size:12.5px;font-weight:500;line-height:1.25;white-space:normal}
+.look-card .look-sum,.look-card .look-use{font-size:11px;line-height:1.3;overflow:hidden;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+/* Never used is the state worth spotting, so it is the one with a colour. */
+.look-card .look-use.fresh{color:var(--accent)}
+
 /* Where folders are dropped. A dashed edge is the one convention people
    already read as "put something here". */
 .dropzone{border:1.5px dashed var(--line-strong,var(--line));background:transparent}
