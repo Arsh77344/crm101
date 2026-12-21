@@ -16,6 +16,13 @@ CSS = os.path.join(ROOT, "app", "globals.css")
 
 # The functional layer, by selector. Adding to this list is a design decision;
 # it should take an argument, not a reflex.
+# Content-layer surfaces that carry glass anyway, by an explicit decision of
+# the owner, recorded here so the next person reads a choice rather than a
+# mistake. The guide puts glass on the functional layer only; the tiles are a
+# deliberate exception, and the line is drawn at things that do not scroll:
+# tables, lists and detail panels stay opaque, where the cost is real.
+DECIDED = {".kpi-row .card"}
+
 FUNCTIONAL = {
     ".topbar",      # the toolbar
     ".sidebar",     # the rail
@@ -35,6 +42,9 @@ for block in re.finditer(r"([^{}]+)\{([^{}]*)\}", bare):
         continue
     if re.search(r"backdrop-filter\s*:\s*none", body):
         continue          # a fallback turning it off, which is the point
+    flat = " ".join(sel.split())
+    if flat in DECIDED:
+        continue
     names = set(re.findall(r"\.[a-zA-Z0-9_-]+", sel))
     if not names:
         continue
@@ -50,7 +60,7 @@ for block in re.finditer(r"([^{}]+)\{([^{}]*)\}", bare):
 applied = len([1 for b in re.finditer(r"([^{}]+)\{([^{}]*)\}", bare)
                if "backdrop-filter" in b.group(2)
                and not re.search(r"backdrop-filter\s*:\s*none", b.group(2))])
-if applied > 10:
+if applied > 12:
     problems.append(f"{applied} rules apply a backdrop filter — glass stacked on glass "
                     "blurs the hierarchy; the guide asks for the few most important only")
 
@@ -82,8 +92,8 @@ if ".topbar::after" not in src:
     problems.append("the toolbar has no scroll edge effect — content collides with the bar "
                     "instead of fading into it")
 
-print("=== liquid glass: %d problem(s) (%d glass rule(s), %d functional selector(s)) ==="
-      % (len(problems), applied, len(FUNCTIONAL)))
+print("=== liquid glass: %d problem(s) (%d glass rule(s), %d functional, %d decided) ==="
+      % (len(problems), applied, len(FUNCTIONAL), len(DECIDED)))
 for p in problems:
     print("  " + p)
 sys.exit(1 if problems else 0)
