@@ -1,0 +1,79 @@
+name: Deploy Supabase Edge Functions
+
+# Why this exists.
+#
+# Edge functions have been deployed by hand, which means retyping the whole of a
+# function whenever one line of it changes. launch-assist is 78 KB; a single
+# dropped line in it breaks every product launch, and that risk has been sitting
+# on the most important function in the project.
+#
+# It is also why five live functions -- department-agent, go, nim-models, track
+# and shiprocket -- have no source in this repository at all. Deploying by hand
+# was easier than committing, so nothing got committed.
+#
+# This makes a push the deploy: the source in git becomes the source that runs.
+#
+# One secret is needed: SUPABASE_ACCESS_TOKEN, a personal access token from
+# https://supabase.com/dashboard/account/tokens , added under this repository's
+# Settings -> Secrets and variables -> Actions. Only the repository owner can
+# add it, and nothing here ever prints it.
+on:
+  push:
+    branches: [commerce-os]
+    paths: ['supabase/functions/**']
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'One function name, or blank for all of them'
+        required: false
+        default: ''
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: fszhitnhcintmuktnzdd
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the token is there
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::error::SUPABASE_ACCESS_TOKEN is not set on this repository."
+            echo "Add it under Settings -> Secrets and variables -> Actions."
+            echo "The token comes from https://supabase.com/dashboard/account/tokens"
+            exit 1
+          fi
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Deploy
+        run: |
+          set -euo pipefail
+          # Each function's JWT rule is written out rather than left to a
+          # default, because the rule is part of how the function is reached:
+          # the two webhook-facing ones are called by Meta and by a browser
+          # redirect, and neither can present a signed-in user's token.
+          # Deploying those with the default would lock out the only callers
+          # they exist for.
+          names="launch-assist social-agent competitor-scan campaign-agent whatsapp-agent batch-runner blog-agent"
+          # batch-runner joins the no-JWT list for a different reason than the
+          # webhooks: cron calls it, so there is no signed-in user to present a
+          # token. It authenticates with a runner secret held in Vault instead,
+          # which the function checks on every call.
+          nojwt=" campaign-agent whatsapp-agent batch-runner "
+          want="${{ github.event.inputs.only }}"
+          for fn in $names; do
+            if [ -n "$want" ] && [ "$fn" != "$want" ]; then continue; fi
+            if [ ! -f "supabase/functions/$fn/index.ts" ]; then
+              echo "skipping $fn -- no source in the repository"
+              continue
+            fi
+            flag=""
+            case "$nojwt" in *" $fn "*) flag="--no-verify-jwt";; esac
+            echo "--- deploying $fn $flag"
+            supabase functions deploy "$fn" --project-ref "$PROJECT_REF" $flag
+          done
