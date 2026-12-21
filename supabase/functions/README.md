@@ -32,3 +32,5 @@ deleting it, so they are untouched — but they cannot be rebuilt from this
 repository, and a change to one still means editing it by hand.
 
 _Deploys run from `.github/workflows/functions.yml`._
+
+_The deploy step passes `--yes`; CI has no terminal to confirm at._

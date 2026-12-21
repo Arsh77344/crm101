@@ -75,5 +75,8 @@ jobs:
             flag=""
             case "$nojwt" in *" $fn "*) flag="--no-verify-jwt";; esac
             echo "--- deploying $fn $flag"
-            supabase functions deploy "$fn" --project-ref "$PROJECT_REF" $flag
+            # --yes: there is no terminal in CI to answer the confirmation
+            # prompt, and without it the CLI changes nothing and exits 1.
+            # --remote: --project-ref is deprecated and goes away in v4.
+            supabase functions deploy "$fn" --remote="$PROJECT_REF" --yes $flag
           done
