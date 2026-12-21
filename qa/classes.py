@@ -32,7 +32,7 @@ ALLOWED = {
 KNOWN_DUPES = {
     "bar": 2, "card": 3, "card-head": 2, "content": 2, "legend-row": 2,
     "page-sub": 3, "page-title": 2, "shell": 2, "sidebar": 2, "signal-pair": 2,
-    "stat": 2, "t-wrap": 2, "topbar": 3, "topbar-acts": 2,
+    "stat": 2, "t-wrap": 2, "topbar": 2, "topbar-acts": 2,
 }
 
 problems = []
@@ -106,12 +106,13 @@ def run():
     # layer, so only selectors that are exactly one plain class count.
     css_text = open(CSS, encoding="utf-8").read()
     css_text = re.sub(r"/\*.*?\*/", " ", css_text, flags=re.S)
-    # Only the top level. A class redefined inside @media or [data-theme] is
-    # meant to be overridden -- that is what those blocks are for -- so counting
-    # across them reports every responsive rule in the file as a clash.
+    # Only the top level. A class redefined inside @media or @supports is meant
+    # to be overridden -- that is what those blocks are for -- so counting
+    # across them reports every responsive rule and every feature fallback in
+    # the file as a clash.
     out, skip, level = [], 0, 0
-    for tok in re.split(r"(@media[^{]*\{|\{|\})", css_text):
-        if tok.startswith("@media"):
+    for tok in re.split(r"(@(?:media|supports|container)[^{]*\{|\{|\})", css_text):
+        if tok.startswith("@"):
             skip += 1
             level += 1
             continue

@@ -74,7 +74,7 @@ run_one() {
 
 echo "--- checks that read the source, no browser"
 for f in qa/schema.py qa/parts.py qa/contract.py qa/reshoot.py qa/rails.py qa/photos.py \
-         qa/teardown.py qa/classes.py; do
+         qa/teardown.py qa/classes.py qa/glass.py; do
   run_one "$f"
 done
 

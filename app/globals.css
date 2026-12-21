@@ -20,6 +20,15 @@
   --shadow-lg:0 1px 3px rgba(24,24,27,.07), 0 12px 40px rgba(24,24,27,.10);
   --glass:rgba(255,255,255,.72);
   --glass-line:rgba(24,24,27,.07);
+  /* Liquid glass. Apple publishes one number, the 35% dim behind clear glass
+     over bright media; the rest are the practical starting points from its
+     cross-platform guidance -- regular 20-40px blur, clear 8-16px, saturation
+     1.2-1.5. Two variants only, and both live on the functional layer. */
+  --glass-blur:24px;
+  --glass-sat:1.4;
+  --glass-clear:rgba(255,255,255,.22);
+  --glass-clear-blur:12px;
+  --glass-dim:rgba(8,9,12,.35);
   --ease:cubic-bezier(.4,0,.2,1);
   --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
@@ -44,11 +53,16 @@
   --shadow-lg:0 2px 6px rgba(0,0,0,.45), 0 18px 48px rgba(0,0,0,.45);
   --glass:rgba(28,30,35,.72);
   --glass-line:rgba(255,255,255,.08);
+  --glass-clear:rgba(255,255,255,.14);
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
 body{
   background:var(--bg);color:var(--ink);
+  background-image:
+    radial-gradient(760px 420px at -8% -6%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 70%),
+    radial-gradient(620px 380px at 104% 2%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 72%);
+  background-attachment:fixed;background-repeat:no-repeat;
   font-family:var(--sans);font-size:14px;line-height:1.5;
   -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
   font-feature-settings:"tnum" 0;
@@ -140,6 +154,8 @@ option{background:var(--panel);color:var(--ink)}
   background:var(--glass);border-bottom:1px solid var(--glass-line);
   backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px)}
 @supports not (backdrop-filter:blur(1px)){.topbar{background:var(--bg)}}
+.topbar::after{content:"";position:absolute;left:0;right:0;top:100%;height:22px;
+  pointer-events:none;background:linear-gradient(var(--glass),transparent)}
 .topbar-head{min-width:0}
 .topbar-acts{flex-shrink:0;justify-content:flex-end}
 .page-title{font-size:20px;font-weight:600;letter-spacing:-.018em}
@@ -347,7 +363,9 @@ option{background:var(--panel);color:var(--ink)}
 /* Full-screen image viewer */
 .lb { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center;
   justify-content: center; gap: 10px; padding: 28px;
-  background: rgba(8, 9, 12, .88); backdrop-filter: blur(3px); }
+  background: rgba(8, 9, 12, .82);
+  backdrop-filter: saturate(var(--glass-sat)) blur(var(--glass-clear-blur));
+  -webkit-backdrop-filter: saturate(var(--glass-sat)) blur(var(--glass-clear-blur)); }
 .lb-fig { margin: 0; max-width: min(1100px, 86vw); max-height: 88vh;
   display: flex; flex-direction: column; gap: 8px; }
 .lb-fig img { max-width: 100%; max-height: 80vh; object-fit: contain;
@@ -359,10 +377,13 @@ option{background:var(--panel);color:var(--ink)}
   padding: 1px 8px; font-size: 11px; opacity: .85; }
 .lb-x { position: absolute; top: 16px; right: 20px; width: 34px; height: 34px;
   border-radius: 50%; border: 0; cursor: pointer; font-size: 20px; line-height: 1;
-  background: rgba(255,255,255,.14); color: #fff; }
+  background: var(--glass-clear); color: #fff;
+  border: 1px solid rgba(255,255,255,.22);
+  backdrop-filter: blur(var(--glass-clear-blur)); -webkit-backdrop-filter: blur(var(--glass-clear-blur)); }
 .lb-nav { width: 42px; height: 42px; border-radius: 50%; border: 0; cursor: pointer;
-  font-size: 26px; line-height: 1; background: rgba(255,255,255,.14); color: #fff;
-  flex: 0 0 auto; }
+  font-size: 26px; line-height: 1; background: var(--glass-clear); color: #fff;
+  flex: 0 0 auto; border: 1px solid rgba(255,255,255,.22);
+  backdrop-filter: blur(var(--glass-clear-blur)); -webkit-backdrop-filter: blur(var(--glass-clear-blur)); }
 .lb-x:hover, .lb-nav:hover { background: rgba(255,255,255,.26); }
 .thumb.clickable, .shot.clickable { cursor: zoom-in; }
 
@@ -579,12 +600,17 @@ div.look-card{cursor:default}
   --accent:#245bc8;--accent-wash:#e8efff;--line:#d9e0eb;--line-2:#ebeff5;
   --plot-1:#3267db;--plot-2:#008579;--plot-3:#9951c7;--plot-4:#c47712;
   --plot-5:#cc4665;--plot-6:#167b9d;--plot-7:#707e18;--plot-8:#9f5035;
+  /* The rail is the larger glass surface, so it is the more opaque of the two:
+     Apple keeps sidebars heavier than toolbars precisely so the text sitting
+     on them stays legible. */
+  --glass-rail:rgba(255,255,255,.74);
 }
 [data-theme="dark"]{
   color-scheme:dark;
   --bg:#101621;--panel:#192230;--ink:#f0f5ff;--ink-2:#c1ccdc;--ink-3:#a1afc5;
   --line:#364358;--line-2:#283447;--accent:#91b5ff;--accent-wash:#233a63;
   --glass:rgba(16,22,33,.92);
+  --glass-rail:rgba(25,34,48,.76);
   --plot-1:#82adff;--plot-2:#43d4bf;--plot-3:#c49afc;--plot-4:#ffc66a;
   --plot-5:#fc89a1;--plot-6:#67cbe9;--plot-7:#c4d973;--plot-8:#f49a75;
 }
@@ -594,7 +620,10 @@ div.look-card{cursor:default}
 .skip-main{position:fixed;left:12px;top:-100px;z-index:200;padding:10px;background:var(--panel)}
 .skip-main:focus{top:12px}
 .shell{grid-template-columns:228px minmax(0,1fr)}
-.sidebar{background:var(--panel);height:100dvh;overflow:hidden;padding:12px 10px}
+.sidebar{background:var(--glass-rail);height:100dvh;overflow:hidden;padding:12px 10px;
+  backdrop-filter:saturate(var(--glass-sat)) blur(var(--glass-blur));
+  -webkit-backdrop-filter:saturate(var(--glass-sat)) blur(var(--glass-blur))}
+@supports not (backdrop-filter:blur(1px)){.sidebar{background:var(--panel)}}
 .sidebar .nav{overflow:auto;min-height:0;scrollbar-width:thin;padding:3px}
 .sidebar .nav a,.sidebar .nav-sec-head,.sidebar .side-foot .role,.sidebar .theme-btn,
 .sidebar .brand-sub,.sidebar .nav-sec-n,.sidebar .nav-sec-head.open{color:var(--ink-2)}
@@ -703,4 +732,25 @@ div.look-card{cursor:default}
  .competitor-grid .card-head>.btn{width:100%}
  .competitor-grid .brand-list{max-height:148px}
  .competitor-grid .card-body .row:has(.chip){gap:6px}
+}
+
+/* ============ when a person has asked for less of this ============ */
+/* Glass is a preference, not a requirement. Both queries fall all the way back
+   to opaque surfaces rather than thinning the blur, because a half-measure is
+   exactly what somebody turning these on is trying to get away from. */
+@media (prefers-reduced-transparency:reduce){
+  .topbar{background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none}
+  .topbar::after{display:none}
+  .sidebar{background:var(--panel);backdrop-filter:none;-webkit-backdrop-filter:none}
+  .lb{background:rgba(8,9,12,.97);backdrop-filter:none;-webkit-backdrop-filter:none}
+  .lb-x,.lb-nav{background:#2a2c31;backdrop-filter:none;-webkit-backdrop-filter:none}
+  body{background-image:none}
+}
+@media (prefers-contrast:more){
+  .topbar{background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none;
+    border-bottom-color:var(--ink-3)}
+  .topbar::after{display:none}
+  .sidebar{background:var(--panel);backdrop-filter:none;-webkit-backdrop-filter:none}
+  .lb-x,.lb-nav{background:#2a2c31;border-color:#fff}
+  body{background-image:none}
 }
