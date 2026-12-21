@@ -30,3 +30,5 @@ verification on would lock out the only callers they have.
 have no source here. The workflow skips anything it cannot find rather than
 deleting it, so they are untouched — but they cannot be rebuilt from this
 repository, and a change to one still means editing it by hand.
+
+_Deploys run from `.github/workflows/functions.yml`._
