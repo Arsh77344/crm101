@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useQuery, sb, insertRow, updateRow } from '@/lib/db';
 import { PROVIDERS, NO_KEYS, providerOption, firstWithKey, hasKey } from '@/lib/assist';
 import { Page, Badge, Empty, Loading, ErrorNote, money, when } from '@/components/ui';
+import CampaignPlanner from '@/components/CampaignPlanner';
+import { brief, conflicts } from '@/lib/campaignPlan.mjs';
 import Dictate from '@/components/Dictate';
 import { executeCampaign } from '@/lib/execute';
 import { loadOccasions, runUp, spanLabel, worthMentioning } from '@/lib/occasions';
@@ -17,6 +19,7 @@ const MODES = [
 ];
 
 export default function Studio() {
+  const [resetPlan, setResetPlan] = useState(0);
   const [sel, setSel] = useState(null);
   const [draft, setDraft] = useState('');
   const [mode, setMode] = useState('Quick');
@@ -68,31 +71,49 @@ export default function Studio() {
     if (busy) return;
     setSel(t?.thread_id || null); setMarket(t?.market || ''); setMode(t?.mode || 'Quick');
     setRan(null); setErr(''); setDraft('');
+    // The planning form belongs to the thread, so moving between threads has
+    // to clear it as well, or the previous campaign's plan sits on the new one.
+    setResetPlan((n) => n + 1);
   }
   const proposal = thread?.proposal || null;
+  const plan = thread?.brief?.planner;
+  const issues = conflicts(plan, proposal);
   // A thread carries its own market once set; the box follows it.
   const marketOf = thread?.market ?? '';
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); },
     [messages.length, busy]);
 
-  async function send(said) {
-    const text = String(said ?? draft).trim();
+  async function send(said, revised) {
+    const notes = String(said ?? draft).trim();
+    const active = revised || plan;
+    const text = [revised && brief(revised), notes].filter(Boolean).join('\n\n');
+    // Both guards, deliberately. The planner branch added the thread-loading
+    // check and dropped the key check; without that one, pressing send with no
+    // key for this provider writes the owner's message, calls the agent, and
+    // fails — leaving a one-sided conversation that looks like the agent
+    // ignored them.
     if (!text || busy || !threadReady || !keys?.[provider]) return;
+    if (sel && (!thread || m.loading)) return;
+    const metadata = revised ? { brief: { ...thread?.brief, planner: revised } } : {};
     setBusy('thinking'); setErr('');
     try {
       let id = sel;
       if (!id) {
         const t = await insertRow('campaign_threads', {
-          title: text.slice(0, 60), mode, objective: text.slice(0, 200),
+          ...metadata, title: text.slice(0, 60), mode, objective: text.slice(0, 200),
           market: market || null,
         });
         id = t.thread_id; setSel(id); await q.reload();
       }
       await insertRow('campaign_messages', { thread_id: id, role: 'owner', body: text });
-      setDraft(''); m.reload();
-      const history = [...messages.map((x) => ({ role: x.role, body: x.body })),
+      setDraft('');
+      await m.reload();
+      const history = [...(sel ? messages : []).map((x) => ({ role: x.role, body: x.body })),
                        { role: 'owner', body: text }];
+      if (active && !revised) {
+        history[history.length - 1].body = brief(active) + '\nKeep this plan fixed. Latest request: ' + notes;
+      }
       const out = await agent({ action: 'reply', provider, mode, search,
                                thread_id: id, market: market || marketOf, messages: history });
       await insertRow('campaign_messages', {
@@ -100,9 +121,10 @@ export default function Studio() {
         proposal: out.proposal || null, model: out.model,
       });
       await updateRow('campaign_threads', 'thread_id', id, {
+        ...metadata,
         proposal: out.proposal
           ? { ...out.proposal, options: out.options || [] }
-          : thread?.proposal || null,
+          : revised ? null : thread?.proposal || null,
         mode, market: market || thread?.market || null,
         updated_at: new Date().toISOString(),
         ...(out.proposal?.campaign_name ? { title: out.proposal.campaign_name } : {}),
@@ -114,7 +136,9 @@ export default function Studio() {
 
   // Nothing is written to the calendar until this is pressed.
   async function approve() {
-    if (busy || !proposal || !thread || thread.status === 'Approved') return;
+    // All of it: do not approve while something is running, do not approve
+    // twice, and do not approve a proposal that contradicts the plan.
+    if (busy || !proposal || !thread || thread.status === 'Approved' || issues.length) return;
     setBusy('approve'); setErr('');
     try {
       const start = proposal.start_date || localDate();
@@ -127,7 +151,7 @@ export default function Studio() {
         audience_type: 'B2C', channel: proposal.channel || 'Instagram',
         status: 'Draft', budget: proposal.budget ?? null, spend: 0,
         start_date: start, end_date: proposal.end_date || null,
-        brief: proposal.brief || null, offer: proposal.offer || null,
+        brief: plan ? [proposal.brief, "KPI targets: " + plan.kpis].filter(Boolean).join("\n") : proposal.brief || null, offer: proposal.offer || null,
         thread_id: thread.thread_id, art_direction: proposal.art_direction || null,
         audience_note: proposal.audience_note || null, ad_plan: proposal.ad_plan || null,
       });
@@ -242,6 +266,10 @@ export default function Studio() {
             <div ref={endRef} />
           </div>
           <div className="card-foot stack" style={{ gap: 8 }}>
+            {(!sel || thread) && thread?.status !== 'Approved' && (
+              <CampaignPlanner key={JSON.stringify([resetPlan, sel, plan])}
+                saved={plan} submit={values => send(undefined, values)}
+                disabled={Boolean(busy) || !ready || (sel && m.loading)} />)}
             <textarea disabled={Boolean(busy)} value={draft} onChange={(e) => setDraft(e.target.value)}
               placeholder={thread ? 'Reply, or tell it what to change…'
                 : 'What are you trying to sell, and to whom?'}
@@ -296,7 +324,8 @@ export default function Studio() {
               </select>
               <span className="spacer" />
               <button className="btn btn-primary btn-sm" onClick={() => send()}
-                disabled={!draft.trim() || Boolean(busy) || !ready || !threadReady}>
+                disabled={!draft.trim() || Boolean(busy) || !ready || !threadReady
+                          || Boolean(sel && (!thread || m.loading))}>
                 {busy === 'thinking' ? 'Working…' : 'Send'}</button>
             </div>
             {keys && !ready && (
@@ -311,6 +340,17 @@ export default function Studio() {
         </div>
 
         <div className="stack">
+          {plan && <div className="note plain small">
+            <strong>{plan.goal} · ₹{plan.budget} cap</strong>
+            <div>{plan.start} → {plan.end} · {plan.channels.join(', ')}</div>
+            <div>KPI targets: {plan.kpis}</div>
+          </div>}
+          {issues.length > 0 && <div className="note warn small" role="alert">
+            <strong>Revise before approval</strong>
+            <ul>{issues.map(issue => <li key={issue}>{issue}</li>)}</ul>
+            <button className="btn btn-sm" disabled={Boolean(busy) || !ready || m.loading}
+              onClick={() => send('Revise the proposal. ' + issues.join(' '))}>Ask for corrections</button>
+          </div>}
           {!proposal
             ? <div className="card"><div className="card-body">
                 <Empty title="No draft yet"
@@ -421,7 +461,7 @@ export default function Studio() {
                         </span>
                       </div>
                       <button className="btn btn-primary btn-sm" onClick={approve}
-                        disabled={Boolean(busy)}>
+                        disabled={Boolean(busy) || issues.length > 0}>
                         {busy === 'approve' ? 'Saving…' : busy === 'executing' ? 'Building it…'
                           : 'Approve and build it'}
                       </button>
