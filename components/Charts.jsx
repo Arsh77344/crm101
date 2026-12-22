@@ -1,5 +1,5 @@
 'use client';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 
 // Hand-drawn SVG rather than a charting library: the app is a static export and
 // a chart library would cost more download than every page put together. Each
@@ -75,10 +75,8 @@ export function Donut({ data = [], size = 168, thickness = 26, centre, caption }
   );
 }
 
-// A line over time, with the area under it filled so a flat stretch still reads
-// as a quantity rather than an empty chart.
+// Horizontal guides keep the scale visible without filling the plot.
 export function Trend({ points = [], height = 150, format = (n) => n, caption }) {
-  const fillId = useId();
   const [at, setAt] = useState(null);
   if (points.length < 2) {
     return <div className="small faint" style={{ padding: 20, textAlign: 'center' }}>
@@ -91,20 +89,16 @@ export function Trend({ points = [], height = 150, format = (n) => n, caption })
   const y = (v) => height - pad - (v / max) * (height - pad * 2 - 14);
   const xs = points.map((_, i) => pad + i * step);
   const line = points.map((p, i) => `${i ? 'L' : 'M'} ${xs[i]} ${y(p.value)}`).join(' ');
-  const area = `${line} L ${xs[xs.length - 1]} ${height - pad} L ${xs[0]} ${height - pad} Z`;
 
   return (
     <div className="chart-wrap">
       <svg viewBox={`0 0 ${w} ${height}`} className="chart-svg" role="img"
         aria-label={`${points.length} points, highest ${format(peak)}`}
         onMouseLeave={() => setAt(null)}>
-        <defs>
-          <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--accent)" stopOpacity=".22" />
-            <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <path d={area} fill={`url(#${fillId})`} />
+        {[0, .5, 1].map(part => (
+          <line key={part} x1={pad} x2={w-pad} y1={y(max*part)} y2={y(max*part)}
+            stroke="var(--line)" strokeDasharray={part ? '3 5' : undefined} />
+        ))}
         <path d={line} fill="none" stroke="var(--accent)" strokeWidth="2"
           strokeLinejoin="round" strokeLinecap="round" />
         {points.map((p, i) => (
