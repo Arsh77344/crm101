@@ -79,10 +79,13 @@ function Calendar() {
               if (!d) return <div className="day out" key={i} />;
               const isToday = d.toDateString() === today.toDateString();
               const items = byDay[d.getDate()] || [];
+              const events = occasions.filter(o => covers(o, d));
               return (
-                <div className={`day ${isToday ? 'today' : ''}`} key={i}>
-                  <div className="dnum">{d.getDate()}</div>
-                  {occasions.filter((o) => covers(o, d)).map((o) => (
+                <div className={`day ${isToday ? 'today' : ''} ${events.length || items.length ? 'scheduled' : ''}`} key={i}>
+                  <div className="dnum" aria-current={isToday ? 'date' : undefined}>
+                    <span className="weekday">{DOW[i % 7]} </span>{d.getDate()}{isToday && ' · Today'}
+                  </div>
+                  {events.map((o) => (
                     <Link key={o.occasion_id} className="ev occ"
                       href={`/occasions?id=${o.occasion_id}`}
                       title={`${o.name} \u00b7 ${o.kind}${o.region ? ` \u00b7 ${o.region}` : ''}${

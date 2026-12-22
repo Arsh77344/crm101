@@ -672,6 +672,42 @@ div.look-card{cursor:default}
   .card-body .row.wrap{row-gap:9px}
 }
 
+/* Controls keep their hit areas when columns collapse. */
+.category-filter,.detail-switch {gap:6px;flex-wrap:wrap;padding:7px;border-radius:var(--r);background:var(--panel);border:1px solid var(--line)}
+.content>.category-filter {margin-bottom:14px}
+.category-filter .chip,.detail-switch .chip {min-height:36px;white-space:normal;overflow-wrap:anywhere}
+.rule-fields {display:flex;flex-wrap:wrap}
+.rule-fields select {min-width:0;max-width:100%;flex-basis:124px!important}
+.brand-picker {display:none}
+.studio-grid {grid-template-columns:minmax(176px,21%) minmax(0,1fr) minmax(300px,35%);align-items:start}
+.studio-grid>* {min-width:0;overflow-wrap:anywhere}
+.studio-grid .thread-name {white-space:normal;overflow-wrap:anywhere}
+.studio-grid .thread-row .row {flex-wrap:wrap}
+.studio-grid>.card:first-child .card-body {max-height:50dvh;overflow:auto}
+.main .cal .ev {white-space:normal;overflow-wrap:anywhere;font-size:13px;line-height:1.4;padding:5px}
+.cal .weekday {display:none}
+@media(max-width:1100px) {
+  .studio-grid>.card:first-child .card-body {max-height:168px}
+}
+@media(max-width:960px) {
+  .rule-fields {display:grid;grid-template-columns:minmax(0,1fr)}
+  .rule-fields select,.rule-fields input {width:100%!important;min-height:44px}
+  .shell {--competitor-shelf:300px}
+  .brand-picker {display:flex;align-items:flex-end;gap:8px;padding:10px}
+  .brand-picker label {flex:1;min-width:0;display:grid;gap:4px;font-size:13px;color:var(--ink-2)}
+  .brand-picker select {width:100%;min-width:0;min-height:44px;font-size:16px;color:var(--ink)}
+  .brand-picker .btn,.category-filter .chip,.competitor-grid button.chip {min-height:44px}
+  .brand-directory[data-expanded="false"]>:not(.brand-picker) {display:none}
+  .category-filter .chip {flex:auto}
+  .cal {grid-template-columns:1fr}
+  .cal .dow,.cal .day:not(.scheduled):not(.today) {display:none}
+  .cal:not(:has(.scheduled,.today)) {display:none}
+  .cal .weekday {display:inline}
+  .cal .day {min-height:0;padding:12px}
+  .cal .dnum {font-weight:600;font-size:14px;color:var(--ink)}
+  .main .cal .ev {font-size:14px;padding:12px;min-height:44px}
+  .main :is(input,textarea,select,button,a) {scroll-margin-top:82px}
+}
 /* Competitor workspace */
 .competitor-grid{grid-template-columns:minmax(192px,23%) minmax(0,1fr);align-items:start}
 .brand-directory{position:sticky;top:108px;overflow:hidden}
@@ -940,7 +976,27 @@ div.look-card{cursor:default}
       -webkit-backdrop-filter:saturate(130%) blur(20px);
       backdrop-filter:saturate(130%) blur(20px);
     }
-    .shell .sidebar,.main .topbar,.main .kpi-row .card,.content>.toolbar,.measure-grid>div {
+    .measure-grid>div {
+      -webkit-backdrop-filter:saturate(130%) blur(20px);
+      backdrop-filter:saturate(130%) blur(20px);
+    }
+    .category-filter,.detail-switch,.toolbar,.brand-picker,.campaign-rail {
+      -webkit-backdrop-filter:saturate(155%) blur(22px);
+      backdrop-filter:saturate(155%) blur(22px);
+      background:var(--glass);border-radius:var(--r);box-shadow:var(--depth);
+    }
+    .toolbar {padding:8px;border:1px solid var(--rim)}
+    .shell:has(.competitor-grid) {--shelf-height:var(--competitor-shelf,245px)}
+    .shell:has(.studio-grid),.shell:has(.content>.toolbar) {--shelf-height:168px}
+    .content .brand-directory,.content .campaign-rail {
+      background:var(--glass-rail);box-shadow:var(--depth);border-color:var(--rim)
+    }
+    .main .card-head {
+      background:color-mix(in srgb,var(--shelf) 32%,var(--glass));
+      box-shadow:inset 0 1px 1px var(--glint);
+      border-bottom:1px solid var(--line-2)
+    }
+    .shell .sidebar,.main .topbar,.main .kpi-row .card,.content>.toolbar,.measure-grid>div,.category-filter,.detail-switch {
       border:1px solid var(--rim);background:var(--glass);box-shadow:var(--depth);
     }
     .shell .sidebar {background:var(--glass-rail)}
@@ -958,7 +1014,7 @@ div.look-card{cursor:default}
   }
 }
 @media(prefers-contrast:more),(forced-colors:active),(prefers-reduced-transparency:reduce) {
-  .topbar,.sidebar,.kpi-row .card,.card,.auth-card,.measure-grid>div,.mode-switch,.topbar .pill-row {
+  .topbar,.sidebar,.kpi-row .card,.card,.auth-card,.measure-grid>div,.mode-switch,.topbar .pill-row,.category-filter,.detail-switch,.toolbar,.brand-picker {
     background:var(--panel);border-color:var(--ink-3);box-shadow:none;
     backdrop-filter:none;-webkit-backdrop-filter:none;
   }

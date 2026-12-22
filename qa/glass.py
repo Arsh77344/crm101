@@ -21,9 +21,10 @@ CSS = os.path.join(ROOT, "app", "globals.css")
 # mistake. The guide puts glass on the functional layer only; the tiles are a
 # deliberate exception, and the line is drawn at things that do not scroll:
 # tables, lists and detail panels stay opaque, where the cost is real.
-DECIDED = {".kpi-row .card"}
+DECIDED = {".kpi-row .card", ".measure-grid>div"}
 
 FUNCTIONAL = {
+    ".campaign-rail", ".category-filter", ".detail-switch", ".toolbar", ".brand-picker",
     ".topbar",      # the toolbar
     ".sidebar",     # the rail
     ".lb",          # the lightbox scrim, over photographs
