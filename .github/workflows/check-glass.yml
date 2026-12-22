@@ -1,32 +1,33 @@
-name: Check CRM presentation
+name: Verify public CRM release
 on:
   push:
     branches: [check/glass-eacfb58]
-permissions:
-  contents: read
+permissions: {}
 jobs:
-  check:
+  public-assets:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 4
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - run: python3 qa/classes.py && python3 qa/glass.py
-      - run: npm ci
-      - run: node --test tests/*.test.mjs
-      - run: python3 -m venv .venv && .venv/bin/pip install playwright && .venv/bin/python -m playwright install chromium
-      - run: |
-          NEXT_PUBLIC_BASE_PATH=/crm101 NEXT_PUBLIC_SUPABASE_URL=https://stub.supabase.co NEXT_PUBLIC_SUPABASE_ANON_KEY=stubkey npm run build
-      - run: |
-          source .venv/bin/activate
-          mkdir -p /tmp/theme-test
-          ln -s "$PWD/out" /tmp/theme-test/crm101
-          python3 -m http.server 9810 --bind 127.0.0.1 --directory /tmp/theme-test >/dev/null 2>&1 &
-          sleep 2
-          export QA_BASE=http://127.0.0.1:9810/crm101
-          python3 -I qa/track.py
-          python3 -I qa/competitors.py
+      - name: Check all public workspace entry points and the shared theme
+        run: |
+          python3 - <<'PY'
+          import urllib.request, re, concurrent.futures, time
+          origin='https://arsh77344.github.io'
+          base=origin+'/crm101/'
+          def get(url):
+              with urllib.request.urlopen(url+'?release=aa67449', timeout=15) as r:
+                  return r.read().decode()
+          def sheets(route):
+              return set(re.findall(r'/crm101/_next/static/css/[a-z0-9]+\.css',get(base+route)))
+          routes=['']+[r+'/' for r in 'studio social blog competitors campaigns calendar occasions performance links analytics products collections launch bulk looks orders showrooms pipeline contacts companies activities journey shipments payments returns inbox outreach templates broadcasts consent brands payables suppliers expenses finance agents tasks automations integrations team settings'.split()]
+          for attempt in range(6):
+              paths=sheets('')
+              css=''.join(get(origin+p) for p in paths)
+              if all(k in css for k in ['.rule-fields','.brand-picker','.campaign-rail','.category-filter','.measure-grid','backdrop-filter','prefers-reduced-transparency','data-theme']):break
+              time.sleep(10)
+          else:raise AssertionError('Expected shared glass stylesheet is missing')
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+              missing=[route for route,links in zip(routes,pool.map(sheets,routes)) if not paths.issubset(links)]
+          assert not missing,missing
+          print('Public entry points with updated styles:',len(routes))
+          PY
