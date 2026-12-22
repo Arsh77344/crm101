@@ -171,7 +171,12 @@ function Tile({ r, p, editable, back, busy, problem, open, setOpen, ask, setAsk,
                 {busy === 'start' ? 'Opening…' : on ? 'Sign in again' : `Sign in with ${service}`}</button>)}
             {editable && (!service || !p.set_up) && (
               <button className={`btn btn-sm ${on ? '' : 'btn-primary'}`} type="button" disabled={Boolean(busy)}
-                onClick={() => setOpen(true)}>{on || p.configured ? 'Replace key' : 'Connect'}</button>)}
+                onClick={() => {
+                  // One click: the service's own page opens, and the box to
+                  // paste into is waiting here when they come back.
+                  window.open(p.link, '_blank', 'noopener,noreferrer');
+                  setOpen(true);
+                }}>{on || p.configured ? 'Replace key' : 'Connect'} <span aria-hidden="true">↗</span></button>)}
             {p.configured && <button className="btn btn-sm" type="button" disabled={Boolean(busy)}
               onClick={() => run(p.slug, { action: 'test' })}>Test</button>}
             {editable && service && p.set_up && (
@@ -187,7 +192,7 @@ function Tile({ r, p, editable, back, busy, problem, open, setOpen, ask, setAsk,
         <form className="stack conn-form" onSubmit={(e) => save(e, p)} autoComplete="off">
           {service && <strong className="small">One-time setup, then you just sign in</strong>}
           <ol className="conn-steps">{p.steps.map((s) => <li key={s}>{s}</li>)}</ol>
-          <div><a className="btn btn-sm" href={p.link} target="_blank" rel="noopener noreferrer">{p.link_label}</a></div>
+          <div><a className="btn btn-sm" href={p.link} target="_blank" rel="noopener noreferrer">{p.link_label} <span aria-hidden="true">↗</span></a></div>
           {service && (
             <div className="field"><label>Return address</label>
               <div className="row" style={{ gap: 8 }}>

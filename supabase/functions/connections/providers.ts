@@ -67,8 +67,8 @@ export const PROVIDERS: Provider[] = [
     } },
   { slug: "shiprocket", name: "Shiprocket", used: "Courier rates, booking and tracking", ready: true,
     fields: [{ name: "SHIPROCKET_EMAIL", label: "API user email" }, { name: "SHIPROCKET_PASSWORD", label: "API user password", secret: true }],
-    link: "https://app.shiprocket.in/seller/settings/additional-settings/api-users", linkLabel: "Open Shiprocket API users",
-    steps: ["In Shiprocket, open Settings, then API, and create an API user.", "Use that user's email and password here, not your own login."],
+    link: "https://app.shiprocket.in/api-user", linkLabel: "Open Shiprocket API users",
+    steps: ["Click Create an API user. If the page does not open there, go to Settings, API, Configure.", "Give it an email you do not already use for Shiprocket.", "Enter that user's email and password here, not your own login."],
     test: async (k) => {
       const r = await call("https://apiv2.shiprocket.in/v1/external/auth/login", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: k.SHIPROCKET_EMAIL, password: k.SHIPROCKET_PASSWORD }) });
@@ -78,8 +78,8 @@ export const PROVIDERS: Provider[] = [
     } },
   { slug: "razorpay", name: "Razorpay", used: soon, ready: false,
     fields: [{ name: "RAZORPAY_KEY_ID", label: "Key ID" }, { name: "RAZORPAY_KEY_SECRET", label: "Key secret", secret: true }],
-    link: "https://dashboard.razorpay.com/app/website-app-settings/api-keys", linkLabel: "Open Razorpay keys",
-    steps: ["Generate a key. Use Test mode until your store is live.", "Copy both values here. The secret is shown once."],
+    link: "https://dashboard.razorpay.com/", linkLabel: "Open Razorpay",
+    steps: ["Go to Account & Settings, then API Keys, and generate a key. Use Test mode until your store is live.", "Copy both values here. The secret is shown once."],
     test: async (k) => {
       need(await call("https://api.razorpay.com/v1/payments?count=1", { headers: { Authorization: "Basic " + btoa(`${k.RAZORPAY_KEY_ID}:${k.RAZORPAY_KEY_SECRET}`) } }), "Razorpay did not accept these keys.");
       return { label: k.RAZORPAY_KEY_ID.startsWith("rzp_live_") ? "Live mode" : "Test mode" };

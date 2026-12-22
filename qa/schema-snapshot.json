@@ -601,7 +601,11 @@
    "status",
    "config",
    "last_checked_at",
-   "notes"
+   "notes",
+   "slug",
+   "account_label",
+   "last_error",
+   "expires_at"
   ],
   "interactions": [
    "interaction_id",
@@ -809,6 +813,13 @@
    "source_url",
    "taken_on",
    "active"
+  ],
+  "oauth_states": [
+   "state_hash",
+   "slug",
+   "user_id",
+   "extra",
+   "expires_at"
   ],
   "occasions": [
    "occasion_id",
@@ -1255,7 +1266,8 @@
   "tasks>campaigns",
   "tasks>contacts",
   "tasks>products",
-  "tasks>profiles"
+  "tasks>profiles",
+  "oauth_states>profiles"
  ],
  "taken_at": "2026-12-22"
 }

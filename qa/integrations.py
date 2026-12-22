@@ -75,7 +75,10 @@ with sync_playwright() as pw:
     if "gemini" in checked: bad.append("a recent result was tested again for nothing")
     if os.environ.get("SHOT"): pg.screenshot(path=os.environ["SHOT"], full_page=True)
 
-    tile(pg, "openai").get_by_role("button", name="Connect").click()
+    with pg.context.expect_page() as away:
+        tile(pg, "openai").get_by_role("button", name="Connect").click()
+    if "example.invalid" not in away.value.url and "chrome-error" not in away.value.url: bad.append(f"Connect opens {away.value.url}")
+    away.value.close()
     if tile(pg, "openai").get_by_label("API key").get_attribute("type") != "password": bad.append("the key is typed in the clear")
     if os.environ.get("SHOT"): pg.screenshot(path=os.environ["SHOT"].replace(".png", "-form.png"), full_page=True)
     tile(pg, "openai").get_by_label("API key").fill("sk-1")
