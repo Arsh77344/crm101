@@ -321,17 +321,25 @@ def busy_check():
         page.get_by_role("button", name=re.compile("Read their site")).first.click(no_wait_after=True)
         page.wait_for_timeout(500)
         live = page.eval_on_selector_all(
-            ".content .btn:not([disabled]), "
+            ".content .btn:not([disabled]):not(.brand-picker button), "
             ".content input:not([type=search]):not([disabled]), "
-            ".content select:not([disabled])",
+            ".content select:not([disabled]):not(.brand-picker select)",
             "e => e.map(x => (x.textContent || x.placeholder || x.tagName).trim().slice(0, 28))")
         if live:
             bad.append("while a scan runs these still act: %r" % live[:6])
         frozen = page.eval_on_selector_all(
-            ".content .chip[disabled], .content .thread-row[disabled]", "e => e.length")
+            ".content .chip[disabled], .content .thread-row[disabled], .brand-picker :is(button,select)[disabled]", "e => e.length")
         if frozen:
             bad.append(f"{frozen} selection controls were frozen during a scan — choosing "
                        "another competitor or category is a read, not a write")
+        page.set_viewport_size({"width": 375, "height": 812})
+        picker = page.locator(".brand-picker select")
+        if not picker.is_visible() or not picker.is_enabled():
+            bad.append("the phone picker should remain available during a scan")
+        else:
+            picker.select_option(value="")
+            if not page.locator(".measure-grid").first.is_visible():
+                bad.append("the phone picker did not return to category metrics")
         ctx.unroute_all(behavior="ignoreErrors")
         b.close()
     return bad
