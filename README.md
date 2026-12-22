@@ -9,7 +9,7 @@ campaigns, the people who weave the pieces, and the money.
 
 | Branch | What is on it |
 | --- | --- |
-| `main` | This readme and the deploy workflow. Pushing here publishes the site. |
+| `main` | Published application snapshot, release notes and GitHub Pages workflow. |
 | `commerce-os` | The application: Next.js static front end on Supabase. |
 | `python-legacy` | The original Python build, kept for reference. No longer used. |
 
@@ -28,6 +28,12 @@ browser. No server to run or pay for.
 **Run** — tasks, automations, integrations, team and roles, settings
 
 Choose Light or Dark at the top of the sidebar, or use the sun and moon buttons on mobile. Your choice is saved in this browser.
+
+## Dashboard
+
+The date selector updates revenue, average order value, contribution and spending.
+Business overview shows totals across all dates. Select a figure to open its records.
+Open Search with Command K or Ctrl K and use the arrow keys to move through results.
 
 ## Competitor analysis
 
@@ -51,14 +57,10 @@ same plan to reuse its saved header.
 Settings exports the 26 listed core tables visible to your role. A read failure
 stops the export so a partial file is not mistaken for a complete one.
 
-## Roles
+## Team access
 
-`owner` · everything, including roles and settings
-`admin` · everything day to day, plus settings and deletes
-`sales` · create and edit records; cannot delete or change settings
-
-The first account created becomes the Owner. Roles are enforced by Postgres row level
-security, not only by the interface.
+New accounts require an invitation. Manage roles and area access from Team & roles.
+Supabase migrations and Edge Functions are managed separately from GitHub Pages.
 
 ## Secrets
 
