@@ -78,6 +78,10 @@
    "image_calls",
    "check_calls"
   ],
+  "area_tables": [
+   "table_name",
+   "area"
+  ],
   "audit_log": [
    "log_id",
    "actor",
@@ -609,6 +613,18 @@
    "subject_or_summary",
    "occurred_at"
   ],
+  "invites": [
+   "invite_id",
+   "email",
+   "role",
+   "token",
+   "created_by",
+   "created_at",
+   "expires_at",
+   "accepted_at",
+   "accepted_by",
+   "revoked_at"
+  ],
   "journey_events": [
    "event_id",
    "contact_id",
@@ -760,6 +776,13 @@
    "evidence_reference",
    "jurisdiction",
    "updated_at"
+  ],
+  "member_overrides": [
+   "user_id",
+   "area",
+   "level",
+   "set_by",
+   "set_at"
   ],
   "message_templates": [
    "template_id",
@@ -919,6 +942,11 @@
    "settled_at",
    "created_at"
   ],
+  "permission_areas": [
+   "area",
+   "label",
+   "sort"
+  ],
   "product_collections": [
    "product_id",
    "collection_id"
@@ -970,7 +998,9 @@
    "email",
    "full_name",
    "role",
-   "created_at"
+   "created_at",
+   "phone",
+   "onboarded_at"
   ],
   "returns": [
    "return_id",
@@ -985,6 +1015,11 @@
    "created_at",
    "reverse_logistics_cost",
    "brand_refunded"
+  ],
+  "role_defaults": [
+   "role",
+   "area",
+   "level"
   ],
   "settings": [
    "setting_key",
@@ -1114,13 +1149,13 @@
    "raised_by"
   ]
  },
- "note": "Read from the live database with information_schema. Refresh after any migration: qa/schema.py says how.",
  "relations": [
   "activities>companies",
   "activities>contacts",
   "activities>opportunities",
   "ad_appearances>competitor_ads",
   "ai_runs>launch_jobs",
+  "area_tables>permission_areas",
   "broadcast_recipients>broadcasts",
   "broadcast_recipients>contacts",
   "broadcasts>campaigns",
@@ -1166,6 +1201,7 @@
   "expenses>suppliers",
   "interactions>campaigns",
   "interactions>contacts",
+  "invites>profiles",
   "journey_events>campaigns",
   "journey_events>contacts",
   "journey_events>orders",
@@ -1180,6 +1216,8 @@
   "links>products",
   "links>showrooms",
   "marketing_permissions>contacts",
+  "member_overrides>permission_areas",
+  "member_overrides>profiles",
   "opportunities>companies",
   "opportunities>contacts",
   "order_items>orders",
@@ -1200,6 +1238,7 @@
   "products>brands",
   "returns>contacts",
   "returns>orders",
+  "role_defaults>permission_areas",
   "shipments>brands",
   "shipments>orders",
   "showroom_products>products",
@@ -1218,6 +1257,5 @@
   "tasks>products",
   "tasks>profiles"
  ],
- "taken_at": "2026-12-16",
- "taken_on": null
+ "taken_at": "2026-12-22"
 }

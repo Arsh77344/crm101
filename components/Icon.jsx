@@ -77,6 +77,7 @@ const P = {
   cycle:       <><path d="M13.3 7.1A5.4 5.4 0 0 0 3.5 4.9"/><path d="M2.7 8.9a5.4 5.4 0 0 0 9.8 2.2"/><path d="M2.6 3.1v2.6h2.6M13.4 12.9v-2.6h-2.6"/></>,
   plug:        <><path d="M6.2 2.4v3.4M9.8 2.4v3.4"/><path d="M4.4 5.8h7.2v2.4a3.6 3.6 0 0 1-7.2 0Z"/><path d="M8 11.8v1.8"/></>,
   people:      <><circle cx="6.2" cy="5.6" r="2.1"/><path d="M2.4 13a3.8 3.8 0 0 1 7.6 0"/><path d="M10.6 3.8a2.1 2.1 0 0 1 0 4M11.5 9.6A3.8 3.8 0 0 1 13.6 13"/></>,
+  copy: (<><rect x="5.5" y="5.5" width="7.5" height="9" rx="1.5" /><path d="M3.5 11.5V2.5a1 1 0 0 1 1-1h6" /></>),
   gear:        <><circle cx="8" cy="8" r="2.8"/><path d="M8 2.2v1.4M8 12.4v1.4M13.8 8h-1.4M3.6 8H2.2M12.1 3.9l-1 1M4.9 11.1l-1 1M12.1 12.1l-1-1M4.9 4.9l-1-1"/></>,
 
   // --- motion and usage, for the pages being built

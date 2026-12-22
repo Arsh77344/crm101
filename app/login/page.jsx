@@ -9,6 +9,11 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  // The invitation, read from the link. Without one there is no way to create
+  // an account here at all: the database refuses an uninvited address, so
+  // offering the form would only produce a confusing failure.
+  const [invite, setInvite] = useState(null);
   const [err, setErr] = useState('');
   const [ok, setOk] = useState('');
   const [busy, setBusy] = useState(false);
@@ -17,6 +22,18 @@ export default function Login() {
 
   useEffect(() => {
     sb().auth.getSession().then(({ data }) => { if (data.session) router.replace('/'); });
+    // Read from window rather than useSearchParams: this app is statically
+    // exported, where that hook forces the whole page into a Suspense boundary.
+    try {
+      const q = new URLSearchParams(window.location.search);
+      const token = q.get('invite');
+      const invited = (q.get('email') || '').trim();
+      if (token && invited) {
+        setInvite({ token, email: invited });
+        setEmail(invited);
+        setMode('up');
+      }
+    } catch { /* no query string to read */ }
   }, [router]);
 
   async function submit(e) {
@@ -44,10 +61,20 @@ export default function Login() {
         } catch { /* fall through to the workspace */ }
         router.replace('/');
       } else {
-        const { data, error } = await sb().auth.signUp({ email, password, options: { data: { full_name: name } } });
+        if (!invite) throw new Error('You need an invitation link to create an account here.');
+        const { data, error } = await sb().auth.signUp({
+          // The address is the invitation's, not whatever is typed: the account
+          // is only valid for the address that was invited.
+          email: invite.email,
+          password,
+          options: { data: { full_name: name, phone, invite_token: invite.token } },
+        });
         if (error) throw error;
         if (data.session) router.replace('/');
-        else { setOk('Account created. Check your email for the confirmation link, then sign in.'); setMode('in'); }
+        else {
+          setOk('Account created. Confirm the link in your email, then sign in.');
+          setMode('in'); setInvite(null);
+        }
       }
     } catch (e2) { setErr(e2.message || String(e2)); }
     setBusy(false);
@@ -103,31 +130,43 @@ export default function Login() {
           <span className="spacer" />
           <button type="button" className="btn btn-ghost btn-sm" onClick={toggleTheme} title="Light or dark">☾</button>
         </div>
-        <h1>{mode === 'in' ? 'Sign in' : 'Create your account'}</h1>
+        <h1>{mode === 'in' ? 'Sign in' : 'Set up your account'}</h1>
         <p className="sub">{mode === 'in'
           ? 'Products, customers, orders and campaigns in one place.'
-          : 'The first account created becomes the Owner.'}</p>
+          : `You were invited as ${invite?.email || 'a team member'}. Choose a password and tell us who you are.`}</p>
 
         {err && <div className="err">{err}</div>}
         {ok && <div className="ok">{ok}</div>}
 
         {mode === 'up' && (
-          <div className="field"><label>Full name</label>
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" required /></div>
+          <>
+            <div className="field"><label>Full name</label>
+              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name"
+                autoComplete="name" required /></div>
+            <div className="field"><label>Phone</label>
+              <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98765 43210"
+                autoComplete="tel" inputMode="tel" />
+              <span className="hint">So the team can reach you. Optional.</span></div>
+          </>
         )}
         <div className="field"><label>Email</label>
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required /></div>
+          <input type="email" value={mode === 'up' ? (invite?.email || '') : email}
+            onChange={(e) => setEmail(e.target.value)} autoComplete="username"
+            readOnly={mode === 'up'} required />
+          {mode === 'up' && <span className="hint">The address your invitation was sent to. It cannot be changed.</span>}
+        </div>
         <div className="field"><label>Password</label>
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
             autoComplete={mode === 'in' ? 'current-password' : 'new-password'} minLength={8} required /></div>
         <button className="btn btn-primary" disabled={busy}>
-          {busy ? 'Working…' : mode === 'in' ? 'Sign in' : 'Create account'}
+          {busy ? 'Working…' : mode === 'in' ? 'Sign in' : 'Create my account'}
         </button>
         <p className="small muted" style={{ marginTop: 16, textAlign: 'center' }}>
-          {mode === 'in' ? 'First time here? ' : 'Already have an account? '}
-          <a className="link" href="#" onClick={(e) => { e.preventDefault(); setErr(''); setMode(mode === 'in' ? 'up' : 'in'); }}>
-            {mode === 'in' ? 'Create an account' : 'Sign in'}
-          </a>
+          {mode === 'up'
+            ? (<a className="link" href="#" onClick={(e) => {
+                 e.preventDefault(); setErr(''); setInvite(null); setMode('in');
+               }}>I already have an account</a>)
+            : 'Accounts here are by invitation. Ask an owner to send you one.'}
         </p>
       </form>
     </div>
