@@ -26,9 +26,11 @@ export function MarketView({brands, categories, links, ads, records, select}) {
   })).sort((a,b) => b.value-a.value);
   return <div className="stack">
     <Numbers items={[
-      ['Watching',brands.length,sites.length + ' have a website'],
-      ['Scanned',ready ? good.size : null,'Distinct brands · 30 days'],
-      ['Last 7 days',ready ? current : null,ready ? change(current,previous) + ' vs prior 7 days (' + previous + ' brands)' : 'Scan history unavailable'],
+      ['Brands tracked',brands.length,sites.length + ' with websites'],
+      ['Scanned in 30 days',ready ? good.size : null,ready ? 'Unique brands' : 'Scan history unavailable'],
+      ['Scanned in 7 days',ready ? current : null,ready
+        ? (previous ? change(current,previous) + ' vs ' + previous + ' in prior 7 days' : 'Previous 7 days: 0 brands')
+        : 'Scan history unavailable'],
       ['Active ads',ads.filter(a => a.still_running).length,ads.length + ' ads recorded']
     ]}/>
     <div className="signal-pair">

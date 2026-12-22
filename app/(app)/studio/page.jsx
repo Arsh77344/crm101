@@ -209,15 +209,15 @@ export default function Studio() {
           true to work from.
         </div>)}
 
-      <div className="grid studio-grid" style={{ gridTemplateColumns: '220px 1fr 380px', gap: 14 }}>
-        <div className="card">
+      <div className="grid studio-grid">
+        <div className="card campaign-rail">
           <div className="card-head"><h3>Campaigns</h3></div>
           <div className="card-body" style={{ padding: 8 }}>
             {q.loading ? <Loading /> : threads.length === 0
               ? <div className="small faint" style={{ padding: 8 }}>
                   Nothing yet. Say what you want to sell and to whom.</div>
               : threads.map((t) => (
-                <button key={t.thread_id} disabled={Boolean(busy)} onClick={() => selectThread(t)}
+                <button key={t.thread_id} aria-pressed={sel === t.thread_id} disabled={Boolean(busy)} onClick={() => selectThread(t)}
                   className={`thread-row ${sel === t.thread_id ? 'on' : ''}`}>
                   <div className="thread-name">{t.title}</div>
                   <div className="row" style={{ gap: 4, marginTop: 3 }}>

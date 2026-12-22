@@ -47,8 +47,10 @@ export default function Competitors() {
   const [reports, setReports] = useState({});
   const [saved, setSaved] = useState({});
   const [limit, setLimit] = useState(40);
+  const [directoryOpen, setDirectoryOpen] = useState(false);
   const selection = useRef(null);
   function choose(id) {
+    setDirectoryOpen(false);
     selection.current = id;
     setSel(id); setSection('Overview'); setEdit(null); setErr(''); setLimit(40);
     setNote({kind:'Ad', body:'', source_url:''});
@@ -338,11 +340,11 @@ export default function Competitors() {
 
       {/* The category switcher. Different categories reward completely different
           things, so this drives the whole page rather than filtering a table. */}
-      <div className="row" style={{ gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
-        <button className={`chip ${cat === '' ? 'on' : ''}`}
+      <div className="row category-filter" role="group" aria-label="Filter competitors by category">
+        <button aria-pressed={cat === ''} className={`chip ${cat === '' ? 'on' : ''}`}
           onClick={() => { setCat(''); choose(null); setAdding(false); setQuery(''); }}>All</button>
         {cats.map((k) => (
-          <button key={k.category_id} className={`chip ${cat === k.slug ? 'on' : ''}`}
+          <button key={k.category_id} aria-pressed={cat === k.slug} className={`chip ${cat === k.slug ? 'on' : ''}`}
             onClick={() => { setCat(k.slug); choose(null); setAdding(false); setQuery(''); }}>
             {k.name}
             <span className="muted" style={{ marginLeft: 6, fontSize: 12, color: 'inherit' }}>
@@ -401,7 +403,19 @@ export default function Competitors() {
           {/* alignSelf keeps the list the height of its own contents. Left to
               stretch, a grid item matches the tallest column, so three brands
               produced a half-empty card the height of the whole roll-up. */}
-          <div className="card brand-directory">
+          <div className="card brand-directory" data-expanded={directoryOpen}>
+            <div className="brand-picker">
+              <label>View competitor
+              <select value={who?.competitor_id ?? ''} onChange={e => {
+                setQuery('');
+                choose(shown.find(c => String(c.competitor_id) === e.target.value)?.competitor_id ?? null);
+              }}>
+                <option value="">Category overview ({shown.length})</option>
+                {shown.map(c => <option key={c.competitor_id} value={c.competitor_id}>{c.name} · {c.tier}</option>)}
+              </select>
+              </label>
+              <button className="btn" aria-expanded={directoryOpen} onClick={() => setDirectoryOpen(v => !v)}>{directoryOpen ? 'Close' : 'Find'}</button>
+            </div>
             <div className="stack" style={{padding:12,gap:9}}>
               <input aria-label="Find a competitor" type="search" placeholder="Find a competitor" value={query} onChange={e=>setQuery(e.target.value)} />
               <button type="button" className={`chip ${!who?'on':''}`} aria-pressed={!who} onClick={()=>{setQuery('');choose(null);}}>Category overview</button>
@@ -521,12 +535,13 @@ export default function Competitors() {
                       </div>
                     </div>
                     <button className="btn btn-primary" onClick={() => scan(who)}
-                      disabled={working || !who.site}>
+                      disabled={working || !who.site} title={!who.site ? 'Add a website in Edit to scan this competitor' : undefined}>
                       {busy === who.competitor_id ? 'Reading…' : 'Read their site'}
                     </button>
+                    {!who.site && <span className="small muted">Add a website in Edit to enable scanning.</span>}
                   </div>
                   <div className="card-body">
-                    <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                    <div className="row detail-switch" role="group" aria-label="Competitor views">
                       {SECTIONS.map((s) => (
                         <button key={s} className={`chip ${section === s ? 'on' : ''}`}
                           aria-pressed={section === s} onClick={() => setSection(s)}>{s}</button>
