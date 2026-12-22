@@ -14,9 +14,20 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
       - run: python3 qa/classes.py && python3 qa/glass.py
       - run: npm ci
       - run: node --test tests/*.test.mjs
       - run: pip install playwright && python -m playwright install chromium
-      - run: bash qa/run.sh
+      - run: |
+          NEXT_PUBLIC_BASE_PATH=/crm101 NEXT_PUBLIC_SUPABASE_URL=https://stub.supabase.co NEXT_PUBLIC_SUPABASE_ANON_KEY=stubkey npm run build
+      - run: |
+          export QA_SKIP_BUILD=1
+          bash qa/run.sh &
+          suite=$!
+          mkdir -p /tmp/theme-test
+          ln -s "$PWD/out" /tmp/theme-test/crm101
+          python3 -m http.server 9810 --bind 127.0.0.1 --directory /tmp/theme-test >/dev/null 2>&1 &
+          sleep 2
+          QA_BASE=http://127.0.0.1:9810/crm101 python3 check_themes.py
+          wait "$suite"
