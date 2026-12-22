@@ -28,6 +28,10 @@ export default function Search() {
   const [warning,setWarning] = useState('');
   const [busy, setBusy] = useState(false);
   const box = useRef(null);
+  const [shortcut, setShortcut] = useState('');
+  useEffect(() => {
+    setShortcut(/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K');
+  }, []);
   const trigger = useRef(null);
   const wasOpen = useRef(false);
 
@@ -102,7 +106,7 @@ export default function Search() {
   const button = (
       <button ref={trigger} aria-label="Search" className="btn btn-sm search-trigger" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} title="Search (⌘ K or Ctrl K)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-        Search <kbd aria-hidden="true">⌘ / Ctrl K</kbd>
+        Search {shortcut && <kbd aria-hidden="true">{shortcut}</kbd>}
       </button>
     );
   if (!open) return button;

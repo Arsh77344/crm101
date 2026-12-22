@@ -96,7 +96,7 @@ export default function WorkspaceLayout({ children }) {
           <div className="brand-mark" aria-hidden="true">
             <svg width="25" height="25" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round">
               <path d="M5 5h18L5 23h18"/>
-              <path d="M5 9h8m2 10h8M5 17l6-6m6 6 6-6" stroke="#b6eeff" strokeWidth="1.8"/>
+              <path d="M5 9h8m2 10h8M5 17l6-6m6 6 6-6" stroke="currentColor" opacity=".7" strokeWidth="1.8"/>
             </svg>
           </div>
           <div><span className="brand-name">Zarivia</span><span className="brand-sub">Business workspace</span></div>
