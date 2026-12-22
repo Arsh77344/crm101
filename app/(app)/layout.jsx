@@ -165,6 +165,12 @@ export default function WorkspaceLayout({ children }) {
         </div>
       </aside>
       <main className="main" id="main-content" tabIndex={-1}>
+        {user.user_metadata?.temp_password === true && (
+          <div className="note" data-temp-password style={{ margin: '14px 20px 0' }}>
+            You are using a temporary password that somebody else has seen.{' '}
+            <Link className="link" href="/settings#password">Choose your own</Link>
+          </div>
+        )}
         {children}
       </main>
     </div>

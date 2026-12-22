@@ -70,7 +70,7 @@ def asked_for(text):
     the top level is a column of the table itself.
     """
     for m in re.finditer(
-            r"\.from\(\s*['\"]([a-z_]+)['\"]\s*\)[\s\S]{0,400}?\.select\(\s*(['\"`])([\s\S]*?)\2",
+            r"\.from\(\s*['\"]([a-z_]+)['\"]\s*\)(?:(?!\.from\()[\s\S]){0,400}?\.select\(\s*(['\"`])([\s\S]*?)\2",
             text):
         table, cols = m.group(1), m.group(3)
         cols = re.sub(r"\$\{[^}]*\}", "", cols)      # template holes

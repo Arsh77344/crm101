@@ -38,6 +38,7 @@ export default function Settings() {
   const [err, setErr] = useState('');
   const [saved, setSaved] = useState('');
   const [pwMsg, setPwMsg] = useState('');
+  const [meMsg, setMeMsg] = useState('');
   const [dumping, setDumping] = useState('');
 
   const TABLES = ['products', 'product_images', 'contacts', 'companies', 'contact_companies',
@@ -92,9 +93,19 @@ export default function Settings() {
     const next = form.get('password');
     if (String(next).length < 8) { setPwMsg('Use at least 8 characters.'); return; }
     if (next !== form.get('confirm')) { setPwMsg('The two passwords do not match.'); return; }
-    const { error } = await sb().auth.updateUser({ password: next });
+    const { error } = await sb().auth.updateUser({ password: next, data: { temp_password: false } });
     setPwMsg(error ? error.message : 'Password changed. It applies from your next sign-in.');
     if (!error) e.target.reset();
+  }
+
+  async function saveMe(e) {
+    e.preventDefault();
+    setMeMsg('');
+    const form = new FormData(e.target);
+    try {
+      await updateRow('profiles', 'id', user.id, { full_name: form.get('full_name'), phone: form.get('phone') });
+      setMeMsg('Saved.');
+    } catch (e2) { setMeMsg(e2.message); }
   }
 
   return (
@@ -144,7 +155,6 @@ export default function Settings() {
           <div className="card-head"><h3>Your account</h3></div>
           <div className="card-body stack" style={{ gap: 8 }}>
             <div className="row"><span className="muted small">Signed in as</span><span className="spacer" />{user?.email}</div>
-            <div className="row"><span className="muted small">Name</span><span className="spacer" />{profile?.full_name || '—'}</div>
             <div className="row"><span className="muted small">Role</span><span className="spacer" />
               <span style={{ textTransform: 'capitalize' }}>{profile?.role}</span></div>
             <div className="small faint" style={{ marginTop: 6 }}>
@@ -159,7 +169,15 @@ export default function Settings() {
               {dumping || 'Export 26 core tables'}
             </button>
           </div>
-          <form className="card-foot" onSubmit={changePassword}>
+          <form className="card-foot" onSubmit={saveMe}>
+            <div className="field"><label>Your name</label>
+              <input name="full_name" defaultValue={profile?.full_name || ''} autoComplete="name" required /></div>
+            <div className="field"><label>Phone</label>
+              <input name="phone" type="tel" defaultValue={profile?.phone || ''} autoComplete="tel" /></div>
+            <button className="btn btn-sm">Save details</button>
+            {meMsg && <div className="small" style={{ marginTop: 8 }}>{meMsg}</div>}
+          </form>
+          <form id="password" className="card-foot" onSubmit={changePassword}>
             <div className="field"><label>New password</label>
               <input name="password" type="password" minLength={8} autoComplete="new-password" required /></div>
             <div className="field"><label>Confirm new password</label>
