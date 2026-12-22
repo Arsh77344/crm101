@@ -172,7 +172,7 @@ option{background:var(--panel);color:var(--ink)}
   padding:12px 14px;border-bottom:1px solid var(--line-2)}
 .card-head h3{font-size:13px;font-weight:600}
 .card-body{padding:14px}
-.card-foot{padding:12px 14px;border-top:1px solid var(--line-2)}
+.card-foot{padding:12px 14px;border-top:1px solid var(--line-2);border-radius:0 0 calc(var(--r) - 1px) calc(var(--r) - 1px)}
 .grid{display:grid;gap:14px}
 .grid>*{min-width:0}
 .card{min-width:0}
@@ -605,11 +605,7 @@ div.look-card{cursor:default}
      Apple keeps sidebars heavier than toolbars precisely so the text sitting
      on them stays legible. */
   --glass-rail:rgba(255,255,255,.74);
-  /* The KPI tiles. These are content, which the guide keeps glass off -- the
-     call to put it here is the owner's, scoped to the tiles and not to tables
-     or long lists, where the cost is real rather than aesthetic. */
-  --glass-card:rgba(255,255,255,.58);
-  --glass-card-line:rgba(255,255,255,.65);
+
 }
 [data-theme="dark"]{
   color-scheme:dark;
@@ -617,8 +613,7 @@ div.look-card{cursor:default}
   --line:#364358;--line-2:#283447;--accent:#91b5ff;--accent-wash:#233a63;
   --glass:rgba(16,22,33,.92);
   --glass-rail:rgba(25,34,48,.76);
-  --glass-card:rgba(25,34,48,.55);
-  --glass-card-line:rgba(255,255,255,.10);
+
   --plot-1:#82adff;--plot-2:#43d4bf;--plot-3:#c49afc;--plot-4:#ffc66a;
   --plot-5:#fc89a1;--plot-6:#67cbe9;--plot-7:#c4d973;--plot-8:#f49a75;
 }
@@ -646,17 +641,17 @@ div.look-card{cursor:default}
 .sidebar .nav a.on{background:var(--accent-wash);color:var(--accent);font-weight:650}
 .sidebar .side-foot{border-top-color:var(--line);display:flex;align-items:center;justify-content:space-between;gap:4px}
 .side-foot>.row{min-width:0}.side-foot .foot-acts{margin:0;flex-shrink:0}
-.mode-switch{display:flex;gap:3px;padding:4px;border-radius:11px;background:var(--bg);border:1px solid var(--line);margin:0 4px 12px}
+.mode-switch{display:flex;margin:0 4px 12px}
 .mode-switch button,.sidebar .menu-btn{align-items:center;justify-content:center;gap:6px;flex:1;background:transparent;
   border:0;font-size:13px;font-weight:550;color:var(--ink-2);padding:7px;cursor:pointer;border-radius:7px}
 .mode-switch button{display:flex}
 .mode-switch [aria-pressed=true]{background:var(--panel);box-shadow:var(--shadow-md);color:var(--accent)}
-.topbar{flex-wrap:wrap;align-items:center;gap:10px}
+.topbar{flex-wrap:wrap;align-items:center;gap:10px;border:1px solid var(--line);border-radius:var(--r-lg);padding:14px 18px}
 .topbar-acts{flex-shrink:1;max-width:100%;flex-wrap:wrap}
-.page-title{font-size:23px;line-height:1.25}
+.page-title{font-size:23px;line-height:1.25;letter-spacing:-.035em}
 .page-sub,.table td,.card-body .small,.legend-row{font-size:14px}
-.page-sub{max-width:78ch;line-height:1.55}
-.card-head{flex-wrap:wrap}.card-head h3,.card-body h3{font-size:16px}
+.page-sub{max-width:74ch;line-height:1.45}
+.card-head{flex-wrap:wrap;gap:10px;border-radius:calc(var(--r) - 1px) calc(var(--r) - 1px) 0 0}.card-head h3,.card-body h3{font-size:16px}
 .card,.grid>*,.stack>*,.content{min-width:0}
 .card-body p{line-height:1.65}
 .table th{font-size:12px;letter-spacing:.025em}
@@ -763,21 +758,186 @@ div.look-card{cursor:default}
   body{background-image:none}
 }
 
-/* ============ glass on the numbers ============ */
-/* Only the KPI tiles. A table of 500 rows behind a blur is where backdrop
-   filters actually cost something, so tables, lists and panels stay opaque. */
-.kpi-row .card{
-  background:var(--glass-card);
-  border-color:var(--glass-card-line);
-  backdrop-filter:saturate(var(--glass-sat)) blur(var(--glass-blur));
-  -webkit-backdrop-filter:saturate(var(--glass-sat)) blur(var(--glass-blur));
+/* Workspace surfaces. Keep backdrop filters off data rows and card bodies
+   so menus, sticky columns and fixed dialogs retain their containing blocks. */
+:root {
+  --r:18px; --r-sm:10px; --r-lg:22px;
+  --bg:#eef3fc; --ink-3:#50627b;
+  --line:#ced9e9; --line-2:#dfe7f2;
+  --accent:#2055bd; --accent-wash:#e1edff;
+  --rim:rgba(255,255,255,.88);
+  --glint:rgba(255,255,255,.95);
+  --pane:rgba(255,255,255,.7);
+  --veil:rgba(250,253,255,.76);
+  --tint:rgba(255,255,255,.46);
+  --inset:rgba(60,87,151,.08);
+  --depth:inset 0 1px 0 var(--glint),inset 0 -1px 0 #6884bb12,
+    0 1px 3px #1c3d730d,0 10px 28px -12px #2342782b;
+  --wash:radial-gradient(ellipse 52% 67% at 7% 12%,#97d5ff88,transparent 86%),
+    radial-gradient(ellipse 60% 62% at 97% 0%,#c1b5ff87,transparent 82%),
+    radial-gradient(ellipse 62% 44% at 80% 102%,#80e6d866,transparent 90%);
 }
-@supports not (backdrop-filter:blur(1px)){.kpi-row .card{background:var(--panel)}}
-@media (prefers-reduced-transparency:reduce){
-  .kpi-row .card{background:var(--panel);border-color:var(--line);
-    backdrop-filter:none;-webkit-backdrop-filter:none}
+[data-theme="dark"] {
+  --accent:#a6c6ff; --accent-wash:#20385e; --ink-3:#afbed6;
+  --bg:#0c1323; --panel:#182338; --line:#374862; --line-2:#2a3951;
+  --rim:rgba(188,213,255,.17); --glint:rgba(215,233,255,.13);
+  --pane:rgba(22,34,55,.78); --veil:rgba(16,27,46,.82);
+  --tint:rgba(191,218,255,.07); --inset:rgba(2,8,21,.32);
+  --depth:inset 0 1px 0 var(--glint),0 2px 4px #0002,0 12px 32px -15px #0009;
+  --wash:radial-gradient(ellipse 62% 75% at 0 0,#125e9780,transparent 85%),
+    radial-gradient(ellipse 60% 65% at 100% 12%,#543c9980,transparent 85%),
+    radial-gradient(ellipse 52% 48% at 80% 100%,#0c696465,transparent 90%);
 }
-@media (prefers-contrast:more){
-  .kpi-row .card{background:var(--panel);border-color:var(--ink-3);
-    backdrop-filter:none;-webkit-backdrop-filter:none}
+.sidebar .brand-mark {
+  border-radius:12px; background:linear-gradient(140deg,#4294f9,#244cb7 64%,#5035ad);
+  box-shadow:inset 0 1px 2px #ffffffaa,0 4px 10px #244cb733;
+}
+.sidebar .nav a,.sidebar .nav-sec-head {border-radius:11px}
+.sidebar .nav a.on,.mode-switch [aria-pressed=true] {
+  background:var(--panel);color:var(--accent);
+  box-shadow:var(--shadow),inset 0 0 0 1px var(--line);
+}
+.sidebar .nav a.on .ico {color:var(--accent)}
+.sidebar .nav-sec-head.open {font-weight:650;color:var(--ink)}
+.sidebar .side-foot>.row {min-width:0}
+.sidebar .avatar {flex:none}
+.sidebar .theme-btn {white-space:nowrap}
+.rail-head .mode-switch,.topbar .pill-row {
+  background:var(--inset);border:1px solid var(--line);border-radius:999px;
+  padding:3px;gap:2px;
+}
+.mode-switch button,.topbar .pill-row .chip {border-radius:999px;min-height:32px}
+.topbar .pill-row .chip:not(.on) {background:transparent;border-color:transparent;color:var(--ink-2)}
+.topbar .pill-row .chip:not(.on):hover {background:var(--panel);color:var(--ink)}
+.topbar .pill-row .chip.on {background:var(--panel);border-color:var(--line);color:var(--accent);box-shadow:var(--shadow);font-weight:650}
+.topbar::after {left:18px;right:18px;height:10px;opacity:.55}
+.card-head h3 {line-height:1.35;letter-spacing:-.02em}
+.table th {color:var(--ink-2);font-weight:650}
+.table tbody tr:is(:hover,:focus-within) {background:var(--accent-wash)}
+.table td,.measure-grid strong,.stat .value {font-variant-numeric:tabular-nums}
+.stat .label,.stat .delta {font-size:12.5px}
+.stat .label {font-weight:600}
+.stat .value {letter-spacing:-.035em;overflow-wrap:anywhere}
+.stat .delta {color:var(--ink-2);line-height:1.4;margin-top:6px}
+.stat .spark {height:24px;max-width:140px}
+.stat .spark i:not(.hi) {background:color-mix(in srgb,var(--plot-1) 40%,transparent)}
+.dashboard-metrics {grid-template-columns:repeat(4,minmax(0,1fr))}
+.dashboard-metrics .stat {padding:16px 18px}
+.dashboard-metrics .value {font-size:clamp(23px,2.15vw,32px);margin-top:8px}
+.dashboard-metrics .label,.stat-link .label {font-size:13px}
+.dashboard-metrics .stat:first-child .value {color:var(--accent)}
+.dashboard-metrics .stat .delta {font-size:13px}
+.dashboard-charts {grid-template-columns:minmax(0,1.32fr) minmax(360px,1fr)}
+.operations {margin-bottom:16px}
+.operations-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line-2);border-radius:0 0 var(--r) var(--r);overflow:hidden}
+.stat-link {position:relative;background:var(--panel);padding:16px;min-width:0}
+.stat-link .label {padding-right:16px}
+.stat-link .value {font-size:21px}
+.stat-link .stat-arrow {position:absolute;top:19px;right:12px;color:var(--ink-3)}
+.stat-link:is(:hover,:focus-visible) {background:var(--accent-wash);box-shadow:none;transform:none;outline-offset:-3px}
+.stat-link:is(:hover,:focus-visible) :is(.label,.stat-arrow) {color:var(--accent)}
+.sidebar .nav-sec-head .caret {width:14px;opacity:1}
+.nav-sec-head.open .caret {transform:rotate(90deg)}
+.sidebar .nav-sec-n {font-size:12px;font-variant-numeric:tabular-nums}
+.search-trigger svg {flex:none}
+.search-trigger kbd {font:inherit;font-size:11px;border:1px solid var(--line);border-radius:6px;padding:1px 5px;color:var(--ink-2)}
+.search-box {display:flex;align-items:center;padding:6px 10px;gap:6px;border-bottom:1px solid var(--line)}
+.search-box input {min-width:0;flex:1;background:transparent;border:0;font-size:16px}
+.search-box:focus-within {border-color:var(--accent)}
+.search-results {max-height:min(380px,60dvh);overflow-y:auto;overscroll-behavior:contain}
+.search-results .hit:focus-visible {outline-offset:-3px;background:var(--accent-wash)}
+@media(min-width:901px){
+  .shell {grid-template-columns:244px minmax(0,1fr)}
+  .sidebar {margin:14px 0 14px 14px;top:14px;height:calc(100dvh - 28px);border:1px solid var(--line);border-radius:24px}
+  .topbar {margin:14px 20px 0;top:12px}
+  .content {padding:18px 20px 56px}
+  .panel,.brand-directory {top:var(--header-offset,118px)}
+  .main :is(input,button,textarea,a,select) {scroll-margin-top:var(--header-offset,145px)}
+}
+@media(max-width:1090px) {
+  .dashboard-metrics,.operations-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dashboard-charts {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:900px){
+  .topbar {margin:12px 14px 0;padding:14px}
+  .mode-switch button,.sidebar .menu-btn,.search-close {min-height:44px;min-width:44px}
+  .sidebar .menu-btn {border-radius:999px}
+  .topbar-acts .btn {white-space:normal}
+  .topbar-acts .btn,.topbar .pill-row .chip {min-height:44px}
+  .main {min-width:0}
+  .search-trigger kbd {display:none}
+}
+@media(max-width:640px){
+  .dashboard-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dashboard-metrics .value {font-size:clamp(17px,5vw,21px)}
+  .dashboard-metrics .stat,.stat-link {padding:13px 11px}
+  .stat-link .stat-arrow {top:16px;right:8px}
+  .topbar .pill-row {max-width:100%}
+  .topbar-acts {width:100%}
+  .topbar-acts>.btn {flex:auto}
+  .topbar-acts:has(.pill-row[aria-label="Reporting period"]) .search-trigger {position:absolute;right:12px;top:12px;font-size:0;gap:0;width:44px;padding:0}
+  .topbar:has(.pill-row[aria-label="Reporting period"]) {position:relative}
+  .topbar:has(.pill-row[aria-label="Reporting period"]) .topbar-head {padding-right:44px}
+  .toolbar .search {min-width:min(100%,180px)}
+}
+@media(max-width:355px){.dashboard-metrics,.operations-grid {grid-template-columns:1fr}}
+
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  @media screen and (not (prefers-reduced-transparency:reduce)) and (not (prefers-contrast:more)) and (not (forced-colors:active)) {
+    body {background-image:var(--wash)}
+    .auth {background:transparent}
+    .sidebar,.topbar {
+      -webkit-backdrop-filter:blur(25px) saturate(145%);
+      backdrop-filter:blur(25px) saturate(145%);
+    }
+    .sidebar,.topbar,.auth-card,.search-dialog>.card {
+      background:linear-gradient(125deg,var(--tint),transparent 44%),var(--veil);
+      border-color:var(--rim);box-shadow:var(--depth);
+    }
+    .content .card,.measure-grid>div {
+      background:var(--panel);border-color:var(--line);
+      box-shadow:0 3px 12px -6px rgba(28,51,94,.13);
+    }
+    .content .card .card {box-shadow:none}
+    .content>.toolbar {
+      background:var(--veil);box-shadow:var(--depth);border:1px solid var(--rim);
+      padding:8px;border-radius:var(--r);
+    }
+    .sidebar,.topbar,.search-dialog>.card {border-color:var(--rim)}
+    .topbar {background:linear-gradient(165deg,var(--tint),transparent 38%),var(--veil)}
+    .topbar .pill-row {border-color:transparent}
+    .topbar .pill-row .chip.on {box-shadow:inset 0 1px var(--glint),0 1px 5px #142c5624}
+    .topbar .pill-row .chip:not(.on) {color:var(--ink-2)}
+    .topbar .pill-row .chip {min-width:44px}
+    .board>.col {background:var(--inset)}
+    .content .t-wrap,.table {background:color-mix(in srgb,var(--panel) 85%,transparent)}
+    .card>.t-wrap:only-child {border-radius:inherit}
+    .sidebar .nav a.on,.mode-switch [aria-pressed=true] {
+      background:linear-gradient(140deg,var(--glint),transparent 75%),var(--accent-wash);
+      box-shadow:inset 0 1px var(--rim),0 2px 7px #203f7621;
+    }
+    .sidebar .menu-btn,.topbar .btn:not(.btn-primary,.btn-danger,.btn-ghost,.on),.toolbar .btn:not(.btn-primary,.btn-danger,.btn-ghost,.on) {
+      background:linear-gradient(175deg,var(--tint),transparent),var(--veil);
+      box-shadow:inset 0 1px var(--glint),0 2px 4px #203f760c;
+    }
+    .topbar .pill-row .chip:not(.on) {box-shadow:none}
+    .btn:not(.btn-ghost,.btn-primary,.btn-danger):hover,.chip:not(.on):hover {
+      background:var(--accent-wash);border-color:var(--accent);color:var(--accent);
+    }
+    .btn.btn-primary,[data-theme="dark"] .btn.btn-primary {
+      background:linear-gradient(165deg,#316be0,#224bbb 68%,#3644b7);color:white;
+      border-color:#264eb4;box-shadow:inset 0 1px 1px #ffffff61,0 4px 12px -4px #1d4bd078;
+    }
+    .btn.btn-primary:hover:not(:disabled) {background:#2043a9}
+    .search-dialog>.card {background:var(--panel)}
+  }
+}
+@media(prefers-contrast:more),(forced-colors:active),(prefers-reduced-transparency:reduce) {
+  .topbar,.sidebar,.kpi-row .card,.card,.auth-card,.measure-grid>div,.mode-switch,.topbar .pill-row {
+    background:var(--panel);border-color:var(--ink-3);box-shadow:none;
+    backdrop-filter:none;-webkit-backdrop-filter:none;
+  }
+}
+@media(forced-colors:active) {
+  .sidebar .nav a.on,.mode-switch [aria-pressed=true],.chip.on {outline:2px solid Highlight;outline-offset:-3px}
 }
