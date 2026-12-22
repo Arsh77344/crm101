@@ -18,10 +18,11 @@ jobs:
       - run: python3 qa/classes.py && python3 qa/glass.py
       - run: npm ci
       - run: node --test tests/*.test.mjs
-      - run: pip install playwright && python -m playwright install chromium
+      - run: python3 -m venv .venv && .venv/bin/pip install playwright && .venv/bin/python -m playwright install chromium
       - run: |
           NEXT_PUBLIC_BASE_PATH=/crm101 NEXT_PUBLIC_SUPABASE_URL=https://stub.supabase.co NEXT_PUBLIC_SUPABASE_ANON_KEY=stubkey npm run build
       - run: |
+          source .venv/bin/activate
           export QA_SKIP_BUILD=1
           bash qa/run.sh &
           suite=$!

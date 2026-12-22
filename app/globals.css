@@ -676,6 +676,8 @@ div.look-card{cursor:default}
 .category-filter,.detail-switch {gap:6px;flex-wrap:wrap;padding:7px;border-radius:var(--r);background:var(--panel);border:1px solid var(--line)}
 .content>.category-filter {margin-bottom:14px}
 .category-filter .chip,.detail-switch .chip {min-height:36px;white-space:normal;overflow-wrap:anywhere}
+.rule-fields {display:flex;flex-wrap:wrap}
+.rule-fields select {min-width:0;max-width:100%;flex-basis:124px!important}
 .brand-picker {display:none}
 .studio-grid {grid-template-columns:minmax(176px,21%) minmax(0,1fr) minmax(300px,35%);align-items:start}
 .studio-grid>* {min-width:0;overflow-wrap:anywhere}
@@ -688,6 +690,8 @@ div.look-card{cursor:default}
   .studio-grid>.card:first-child .card-body {max-height:168px}
 }
 @media(max-width:960px) {
+  .rule-fields {display:grid;grid-template-columns:minmax(0,1fr)}
+  .rule-fields select,.rule-fields input {width:100%!important;min-height:44px}
   .shell {--competitor-shelf:300px}
   .brand-picker {display:flex;align-items:flex-end;gap:8px;padding:10px}
   .brand-picker label {flex:1;min-width:0;display:grid;gap:4px;font-size:13px;color:var(--ink-2)}

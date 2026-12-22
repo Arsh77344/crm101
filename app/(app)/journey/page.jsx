@@ -120,12 +120,12 @@ export default function Journey() {
                   </div>
                   {r.note && <div className="small faint">{r.note}</div>}
                   <div className="row" style={{ gap: 6, marginTop: 4 }}>
-                    <select value={r.set_stage || ''} onChange={(e) => setRule(r.rule_id, { set_stage: e.target.value || null })}
+                    <select aria-label={`Stage for ${r.name}`} value={r.set_stage || ''} onChange={(e) => setRule(r.rule_id, { set_stage: e.target.value || null })}
                       style={{ padding: '3px 6px', fontSize: 11.5, borderRadius: 5, border: '1px solid var(--line)' }}>
                       <option value="">no stage change</option>
                       {STAGES.map((s) => <option key={s}>{s}</option>)}
                     </select>
-                    <input type="number" defaultValue={r.add_score} style={{ width: 62, padding: '3px 6px', fontSize: 11.5,
+                    <input aria-label={`Score for ${r.name}`} type="number" defaultValue={r.add_score} style={{ width: 62, padding: '3px 6px', fontSize: 11.5,
                       borderRadius: 5, border: '1px solid var(--line)' }}
                       onBlur={(e) => setRule(r.rule_id, { add_score: Number(e.target.value) })} />
                     <span className="small faint">score</span>
@@ -134,16 +134,16 @@ export default function Journey() {
             </div>
             <form className="card-foot" onSubmit={addRule}>
               <div className="field"><label>Add a rule</label>
-                <input name="name" required placeholder="Opened three emails" /></div>
-              <div className="row" style={{ gap: 7 }}>
-                <select name="on_kind" style={{ flex: 1, padding: '6px 8px', borderRadius: 7, border: '1px solid var(--line)' }}>
+                <input aria-label="Rule name" name="name" required placeholder="Opened three emails" /></div>
+              <div className="row rule-fields" style={{ gap: 7 }}>
+                <select aria-label="Trigger event" name="on_kind" style={{ flex: 1, padding: '6px 8px', borderRadius: 7, border: '1px solid var(--line)' }}>
                   {KINDS.map((k) => <option key={k} value={k}>{k.replace(/_/g, ' ')}</option>)}
                 </select>
-                <select name="set_stage" style={{ flex: 1, padding: '6px 8px', borderRadius: 7, border: '1px solid var(--line)' }}>
+                <select aria-label="New stage" name="set_stage" style={{ flex: 1, padding: '6px 8px', borderRadius: 7, border: '1px solid var(--line)' }}>
                   <option value="">no stage change</option>
                   {STAGES.map((s) => <option key={s}>{s}</option>)}
                 </select>
-                <input name="add_score" type="number" defaultValue="5" style={{ width: 64, padding: '6px 8px',
+                <input aria-label="Score adjustment" name="add_score" type="number" defaultValue="5" style={{ width: 64, padding: '6px 8px',
                   borderRadius: 7, border: '1px solid var(--line)' }} />
               </div>
               <button className="btn btn-sm btn-primary" style={{ marginTop: 8 }}>Add rule</button>
