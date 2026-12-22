@@ -105,13 +105,16 @@ def run(mode):
         b.close()
     return problems
 
-mode = sys.argv[1] if len(sys.argv) > 1 else "empty"
-probs = run(mode)
-print(f"=== {mode}: {len(probs)} problem(s) across {len(ROUTES)} routes ===")
-for r, p in probs:
-    print(f"  {r:<16} {p}")
+# Guarded: other suites import this file for its fixtures, and without this the
+# import ran the sweep and exited 0 before their own checks started.
+if __name__ == "__main__":
+    mode = sys.argv[1] if len(sys.argv) > 1 else "empty"
+    probs = run(mode)
+    print(f"=== {mode}: {len(probs)} problem(s) across {len(ROUTES)} routes ===")
+    for r, p in probs:
+        print(f"  {r:<16} {p}")
 
-# A check that reports a problem and exits 0 cannot fail anything: a runner, a
-# hook or CI all read the exit code, not the words. Eleven of these suites were
-# written that way and `qa/run.sh` said "all clear" over a red one.
-sys.exit(1 if probs else 0)
+    # A check that reports a problem and exits 0 cannot fail anything: a runner, a
+    # hook or CI all read the exit code, not the words. Eleven of these suites were
+    # written that way and `qa/run.sh` said "all clear" over a red one.
+    sys.exit(1 if probs else 0)

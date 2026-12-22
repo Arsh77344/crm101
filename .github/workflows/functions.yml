@@ -59,7 +59,7 @@ jobs:
           # redirect, and neither can present a signed-in user's token.
           # Deploying those with the default would lock out the only callers
           # they exist for.
-          names="launch-assist social-agent competitor-scan campaign-agent whatsapp-agent batch-runner blog-agent"
+          names="launch-assist social-agent competitor-scan campaign-agent whatsapp-agent batch-runner blog-agent team-access"
           # batch-runner joins the no-JWT list for a different reason than the
           # webhooks: cron calls it, so there is no signed-in user to present a
           # token. It authenticates with a runner secret held in Vault instead,

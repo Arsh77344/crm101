@@ -16,6 +16,7 @@ ended up running with no source in this repository at all.
 | `social-agent` | yes | the app, signed in |
 | `competitor-scan` | yes | the app, signed in |
 | `blog-agent` | yes | the app, signed in |
+| `team-access` | yes | the Team page; checks the caller is an owner or admin |
 | `campaign-agent` | no | a browser redirect, which carries no user token |
 | `whatsapp-agent` | no | Meta's webhook, which carries no user token |
 | `batch-runner` | no | pg_cron, which has no user. Checks a Vault secret itself |
