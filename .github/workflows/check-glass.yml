@@ -1,0 +1,25 @@
+name: Check CRM presentation
+on:
+  push:
+    branches: [check/glass-eacfb58]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: python3 qa/classes.py && python3 qa/glass.py
+      - run: npm ci
+      - run: node --test tests/*.test.mjs
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_BASE_PATH: /crm101
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder
