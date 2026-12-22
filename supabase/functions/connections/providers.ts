@@ -115,10 +115,10 @@ export const PROVIDERS: Provider[] = [
       return { label: r.body.properties?.siteDisplayName || "Site found" };
     } },
 
-  { slug: "meta", name: "Instagram & Facebook", signIn: "Facebook", used: soon, ready: false,
+  { slug: "meta", name: "Instagram & Facebook", signIn: "Facebook", used: "The Facebook & Instagram dashboard. Reads your numbers, never posts or spends.", ready: true,
     fields: [{ name: "META_APP_ID", label: "App ID" }, { name: "META_APP_SECRET", label: "App secret", secret: true }],
     tokens: ["META_ACCESS_TOKEN", "META_EXPIRES_AT"], link: "https://developers.facebook.com/apps/", linkLabel: "Open Meta apps",
-    steps: ["Create a Business app and add Facebook Login for Business and Instagram.", "Under Facebook Login settings, add the return address below to Valid OAuth Redirect URIs.", "Copy the App ID and App secret from App settings, then Basic."],
+    steps: ["Create a Business app and add Facebook Login for Business, the Instagram API and the Marketing API. Use the Facebook account that manages your Page and ads.", "Under Facebook Login settings, add the return address below to Valid OAuth Redirect URIs.", "Copy the App ID and App secret from App settings, then Basic."],
     test: async (k) => {
       const r = await call(`${GRAPH}/me/accounts?fields=name,instagram_business_account{username}&limit=25`, bearer(k.META_ACCESS_TOKEN));
       need(r, "Facebook has ended this sign-in. Sign in again.");

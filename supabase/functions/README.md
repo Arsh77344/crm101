@@ -20,6 +20,7 @@ ended up running with no source in this repository at all.
 | `department-agent` | yes | the app, signed in |
 | `nim-models` | yes | the app, signed in |
 | `connections` | no | the Integrations page, and services returning from a sign-in. Checks both itself |
+| `meta-sync` | no | pg_cron daily, and Refresh on the dashboard. Checks both itself |
 | `shiprocket` | no | the app and the scheduler. Checks both itself |
 | `campaign-agent` | no | a browser redirect, which carries no user token |
 | `whatsapp-agent` | no | Meta's webhook, which carries no user token |

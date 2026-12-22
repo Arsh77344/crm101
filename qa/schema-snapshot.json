@@ -801,6 +801,47 @@
    "provider_name",
    "created_at"
   ],
+  "meta_ad_days": [
+   "day",
+   "account_id",
+   "campaign_id",
+   "campaign_name",
+   "currency",
+   "spend",
+   "impressions",
+   "clicks",
+   "purchases",
+   "purchase_value"
+  ],
+  "meta_ig_days": [
+   "day",
+   "ig_id",
+   "reach",
+   "views",
+   "profile_views",
+   "interactions",
+   "followers"
+  ],
+  "meta_posts": [
+   "media_id",
+   "ig_id",
+   "permalink",
+   "caption",
+   "kind",
+   "thumb_url",
+   "posted_at",
+   "likes",
+   "comments",
+   "reach",
+   "saves",
+   "shares",
+   "views"
+  ],
+  "meta_snapshots": [
+   "key",
+   "data",
+   "taken_at"
+  ],
   "model_rates": [
    "rate_id",
    "provider",

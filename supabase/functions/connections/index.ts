@@ -197,7 +197,7 @@ Deno.serve(async (req) => {
       const url = p.slug === "google"
         ? "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({ ...common, client_id: k.GOOGLE_CLIENT_ID, response_type: "code", scope: "https://www.googleapis.com/auth/analytics.readonly", access_type: "offline", prompt: "consent" })
         : p.slug === "meta"
-        ? "https://www.facebook.com/v26.0/dialog/oauth?" + new URLSearchParams({ ...common, client_id: k.META_APP_ID, response_type: "code", scope: "pages_show_list,pages_read_engagement,instagram_basic" })
+        ? "https://www.facebook.com/v26.0/dialog/oauth?" + new URLSearchParams({ ...common, client_id: k.META_APP_ID, response_type: "code", scope: "pages_show_list,pages_read_engagement,instagram_basic,instagram_manage_insights,ads_read" })
         : `https://${k.SHOPIFY_SHOP}/admin/oauth/authorize?` + new URLSearchParams({ ...common, client_id: k.SHOPIFY_CLIENT_ID, scope: "read_products" });
       return reply({ ok: true, url });
     }
