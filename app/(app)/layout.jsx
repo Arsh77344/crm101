@@ -21,7 +21,11 @@ export default function WorkspaceLayout({ children }) {
   const [open, setOpen] = useState([]);
 
   useEffect(() => {
-    try { setTheme(localStorage.getItem('cos-theme') || 'light'); } catch { /* ignore */ }
+    try {
+      const mode = localStorage.getItem('cos-theme') === 'dark' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', mode);
+      setTheme(mode);
+    } catch { /* retain the initial theme */ }
     try {
       const kept = JSON.parse(localStorage.getItem('cos-nav') || 'null');
       if (Array.isArray(kept)) setOpen(kept.filter((x) => NAV.some(([g]) => g === x)));
@@ -42,6 +46,18 @@ export default function WorkspaceLayout({ children }) {
     window.addEventListener('keydown', close);
     return () => window.removeEventListener('keydown', close);
   }, []);
+
+  useEffect(() => {
+    if (!user || typeof ResizeObserver === 'undefined') return;
+    const main = document.getElementById('main-content');
+    const header = main?.querySelector('.topbar');
+    if (!header) return;
+    const observer = new ResizeObserver(() => {
+      main.style.setProperty('--header-offset', (header.offsetHeight + 26) + 'px');
+    });
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, [user, path]);
 
   function toggleTheme(next) {
     setTheme(next);

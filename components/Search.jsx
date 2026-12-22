@@ -28,6 +28,8 @@ export default function Search() {
   const [warning,setWarning] = useState('');
   const [busy, setBusy] = useState(false);
   const box = useRef(null);
+  const trigger = useRef(null);
+  const wasOpen = useRef(false);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -38,7 +40,23 @@ export default function Search() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  useEffect(() => { if (open) setTimeout(() => box.current?.focus(), 30); }, [open]);
+  useEffect(() => {
+    if (open) box.current?.focus();
+    else if (wasOpen.current) trigger.current?.focus();
+    wasOpen.current = open;
+  }, [open]);
+
+  function navigate(event) {
+    const list = Array.from(event.currentTarget.querySelectorAll('input,button'));
+    const i = list.indexOf(event.target);
+    const arrow = event.key === 'ArrowDown' || event.key === 'ArrowUp';
+    if (!arrow && event.key !== 'Tab') return;
+    event.preventDefault();
+    const step = event.key === 'ArrowUp' || (event.key === 'Tab' && event.shiftKey) ? -1 : 1;
+    const options = arrow ? list.filter(el => !el.classList.contains('search-close')) : list;
+    const start = arrow ? options.indexOf(event.target) : i;
+    options[(Math.max(start,0) + step + options.length) % options.length]?.focus();
+  }
 
   const q = term.trim();
   const pageHits = q.length < 1 ? [] : PAGES
@@ -81,26 +99,27 @@ export default function Search() {
     if (e.key === 'Enter' && first) { e.preventDefault(); goTo(first); }
   }
 
-  if (!open) {
-    return (
-      <button className="btn btn-sm" onClick={() => setOpen(true)} title="Search (Ctrl K)">
-        ⌕ Search <span className="faint" style={{ fontSize: 11 }}>Ctrl K</span>
+  const button = (
+      <button ref={trigger} aria-label="Search" className="btn btn-sm search-trigger" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} title="Search (⌘ K or Ctrl K)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        Search <kbd aria-hidden="true">⌘ / Ctrl K</kbd>
       </button>
     );
-  }
+  if (!open) return button;
 
-  return createPortal(
-    <div role="dialog" aria-modal="true" aria-label="Search workspace" onClick={() => setOpen(false)}
+  return <>{button}{createPortal(
+    <div className="search-dialog" onKeyDown={navigate} role="dialog" aria-modal="true" aria-label="Search workspace" onClick={() => setOpen(false)}
       style={{ position: 'fixed', inset: 0, background: 'rgba(16,16,20,.45)', zIndex: 60,
         display: 'flex', alignItems: 'flex-start', justifyContent: 'center', paddingTop: '12vh' }}>
       <div className="card" onClick={(e) => e.stopPropagation()}
         style={{ width: 'min(540px,92vw)', boxShadow: 'var(--shadow-lg)', overflow: 'hidden' }}>
-        <input ref={box} value={term} onChange={(e) => setTerm(e.target.value)}
+        <div className="search-box">
+          <input aria-label="Search pages and records" ref={box} value={term} onChange={(e) => setTerm(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder="Go to a page, or search products, people, orders…"
-          style={{ width: '100%', border: 0, borderBottom: '1px solid var(--line)', padding: '13px 15px',
-            fontSize: 14.5, outline: 'none', background: 'var(--panel)', color: 'var(--ink)' }} />
-        <div style={{ maxHeight: 340, overflowY: 'auto' }}>
+          placeholder="Find pages, products, people or orders" />
+          <button className="btn btn-sm search-close" onClick={() => setOpen(false)}>Close</button>
+        </div>
+        <div className="search-results">
           {pageHits.map((p) => (
             <button key={p.href} onClick={() => goTo(p)} className="hit">
               <span className="badge b-accent" style={{ marginRight: 8 }}>Page</span>
@@ -122,5 +141,5 @@ export default function Search() {
         </div>
       </div>
     </div>, document.body
-  );
+  )}</>;
 }

@@ -18,10 +18,10 @@ export function when(d, withTime = false) {
 }
 const TONE = {
   Published: 'b-green', Fulfilled: 'b-green', Won: 'b-green', Connected: 'b-green', Delivered: 'b-green',
-  OptedIn: 'b-green', Allowed: 'b-green', Approved: 'b-green', Running: 'b-green', Done: 'b-green',
+  OptedIn: 'b-green', Allowed: 'b-green', Approved: 'b-green', Done: 'b-green',
   Customer: 'b-green', Paid: 'b-green', Settled: 'b-green', Active: 'b-green', Received: 'b-green',
   Review: 'b-amber', Processing: 'b-amber', Negotiation: 'b-amber', Scheduled: 'b-amber', Doing: 'b-amber',
-  'Pending Payment': 'b-amber', Blocked: 'b-amber', Queued: 'b-amber', Paused: 'b-amber', 'Link sent': 'b-amber',
+  'Pending Payment': 'b-amber', Blocked: 'b-amber', 'Link sent': 'b-amber',
   'In transit': 'b-amber', 'Out for delivery': 'b-amber', 'On loom': 'b-amber', Finishing: 'b-amber', Exchange: 'b-amber',
   Draft: '', Idea: '', Unknown: '', 'To do': '', 'Not booked': '', Pending: '', Normal: '', Low: '',
   Lead: 'b-blue', Qualified: 'b-blue', Proposal: 'b-blue', Opportunity: 'b-blue',
@@ -48,7 +48,7 @@ const TONE = {
   Launch: '', Price: '', Social: '', Other: '',
   // A batch, and a job inside one. Queued and Running are plain and blue:
   // neither is a problem, and neither is finished.
-  Queued: '', Running: 'b-blue', Paused: 'b-amber',
+  Queued: 'b-amber', Running: 'b-blue', Paused: 'b-amber',
   Lost: 'b-red', Failed: 'b-red', Error: 'b-red', OptedOut: 'b-red', DoNotContact: 'b-red',
   Cancelled: 'b-red', RTO: 'b-red', Refunded: 'b-red', Rejected: 'b-red', Archived: '', Disconnected: '',
 };

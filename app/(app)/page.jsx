@@ -1,5 +1,5 @@
 'use client';
-import { allRows } from '@/lib/reliability.mjs';
+import { allRows, localDate } from '@/lib/reliability.mjs';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@/lib/db';
@@ -25,17 +25,19 @@ export default function Dashboard() {
       c.from('shipments').select('shipment_id,status,shipped_at,awb,address_city,orders(order_number)'),
       c.from('payments').select('amount,fee,status,paid_at,created_at'),
       c.from('expenses').select('amount,spent_on,category'),
-      c.from('tasks').select('*').neq('status', 'Done').order('due_on').limit(6),
+      c.from('tasks').select('*', { count: 'exact' }).neq('status', 'Done').order('due_on').limit(6),
       c.from('returns').select('resolution,amount,opened_on'),
       c.from('payables').select('amount,status'),
+      c.from('tasks').select('*', { count: 'exact', head: true }).neq('status', 'Done').lt('due_on', localDate()),
     ]);
     const bad = r.find((x) => x.error);
     if (bad) throw bad.error;
-    const [orders, items, deals, products, campaigns, posts, contacts, shipments, payments, expenses, tasks, returns, payables] = r;
+    const [orders, items, deals, products, campaigns, posts, contacts, shipments, payments, expenses, tasks, returns, payables, lateTasks] = r;
     return {
       orders: orders.data || [], items: items.data || [], deals: deals.data || [], products: products.data || [],
       campaigns: campaigns.data || [], posts: posts.data || [], contacts: contacts.data || [],
       shipments: shipments.data || [], payments: payments.data || [], expenses: expenses.data || [],
+      taskCount: tasks.count, overdueCount: lateTasks.count,
       tasks: tasks.data || [], returns: returns.data || [], payables: payables.data || [],
     };
   }, []);
@@ -84,7 +86,6 @@ export default function Dashboard() {
   const moving = d.shipments.filter((s) => ['Booked', 'Picked up', 'In transit', 'Out for delivery'].includes(s.status));
   const unbooked = d.shipments.filter((s) => s.status === 'Not booked');
   const openReturns = d.returns.filter((r) => r.resolution === 'Pending');
-  const overdue = d.tasks.filter((t) => t.due_on && new Date(t.due_on) < new Date());
   const live = d.campaigns.filter((c) => ['Running', 'Scheduled'].includes(c.status));
 
   const bucket = Math.max(1, Math.round(range / 8));
@@ -147,18 +148,18 @@ export default function Dashboard() {
   const topMax = Math.max(1, ...top.map((t) => t[1]));
 
   return (
-    <Page title="Today" sub="The numbers that decide what to do next."
+    <Page title="Today" sub="Sales, spending and open work"
       actions={<>
-        <div className="pill-row">
+        <div className="pill-row" role="group" aria-label="Reporting period">
           {[7, 30, 90].map((n) => (
-            <button key={n} className={`chip ${range === n ? 'on' : ''}`} onClick={() => setRange(n)}>{n}d</button>))}
+            <button key={n} aria-pressed={range === n} aria-label={`Last ${n} days`} className={`chip ${range === n ? 'on' : ''}`} onClick={() => setRange(n)}>{n}d</button>))}
         </div>
         <Link className="btn btn-primary" href="/launch">Launch a product</Link>
       </>}>
 
-      <div className="kpi-row" style={{ marginBottom: 12 }}>
+      <div className="kpi-row dashboard-metrics" style={{ marginBottom: 12 }}>
         <Stat label={`Revenue · ${range} days`} value={money(rev30)} spark={weeks}
-          delta={change === null ? `${ord30} orders` : `${change >= 0 ? '+' : ''}${change}% vs previous ${range}`}
+          delta={change === null ? `${ord30} orders` : `${change >= 0 ? '+' : ''}${change}% vs previous ${range} days`}
           tone={change === null ? '' : change >= 0 ? 'up' : 'down'} />
         <Stat label="Average order" value={money(aov)} delta={`${ord30} orders in ${range} days`} />
         <Stat label="Contribution" value={margin === null ? '—' : `${margin}%`}
@@ -170,7 +171,7 @@ export default function Dashboard() {
           delta={`${d.payments.filter((p) => p.status === 'Link sent').length} links unpaid`} />
       </div>
 
-      <div className="kpi-row" style={{ marginBottom: 16 }}>
+      <div className="kpi-row dashboard-metrics" style={{ marginBottom: 16 }}>
         <Stat label="Open pipeline" value={money(openDeals.reduce((s, o) => s + Number(o.estimated_value || 0), 0))}
           delta={`${openDeals.length} deals`} />
         <Stat label="Owed to partners" value={money(owedNow)} delta="accrued on sales, unpaid" />
@@ -179,10 +180,10 @@ export default function Dashboard() {
           tone={unbooked.length ? 'down' : ''} />
         <Stat label="Open returns" value={openReturns.length}
           delta={openReturns.length ? money(openReturns.reduce((s, r) => s + Number(r.amount || 0), 0)) : 'none'} />
-        <Stat label="Tasks open" value={d.tasks.length}
-          delta={overdue.length ? `${overdue.length} overdue` : 'nothing overdue'}
-          tone={overdue.length ? 'down' : ''} />
-        <Stat label="Hard to get" value={lowStock.length}
+        <Stat label="Tasks open" value={d.taskCount ?? '—'}
+          delta={d.overdueCount == null ? '' : d.overdueCount ? `${d.overdueCount} overdue` : 'nothing overdue'}
+          tone={d.overdueCount ? 'down' : ''} />
+        <Stat label="Limited stock" value={lowStock.length}
           delta={lowStock.length ? 'check with the partner' : 'all available'}
           tone={lowStock.length ? 'down' : ''} />
       </div>
@@ -190,7 +191,7 @@ export default function Dashboard() {
       <div className="grid g2" style={{ marginBottom: 14 }}>
         <div className="card">
           <div className="card-head"><h3>Revenue, week by week</h3>
-            <span className="small faint">last {Math.round(range / 7) * 2 || 8} weeks</span></div>
+            <span className="small faint">last {weekly.length} weeks</span></div>
           <div className="card-body">
             <Trend points={weekly} format={(n) => money(n)}
               caption={weekly.length > 1
