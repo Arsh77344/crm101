@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import Search from './Search';
 export function money(n, currency = 'INR') {
   if (n === null || n === undefined || n === '') return '—';
@@ -56,14 +57,18 @@ export function Badge({ children }) {
   if (children === null || children === undefined || children === '') return <span className="faint">—</span>;
   return <span className={`badge ${TONE[children] ?? ''}`}>{children}</span>;
 }
-export function Stat({ label, value, delta, tone, spark }) {
+export function Stat({ label, value, delta, tone, spark, href }) {
+  const Tile = href ? Link : 'div';
   return (
-    <div className="card stat">
+    <Tile href={href} className={href ? 'stat stat-link' : 'card stat'}>
       <div className="label">{label}</div>
       <div className="value">{value}</div>
       {delta && <div className={`delta ${tone || ''}`}>{delta}</div>}
       {spark && <Spark values={spark} />}
-    </div>
+      {href && <svg className="stat-arrow" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/>
+      </svg>}
+    </Tile>
   );
 }
 

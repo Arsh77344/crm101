@@ -827,20 +827,24 @@ div.look-card{cursor:default}
 .stat .delta {color:var(--ink-2);line-height:1.4;margin-top:6px}
 .stat .spark {height:24px;max-width:140px}
 .stat .spark i:not(.hi) {background:color-mix(in srgb,var(--plot-1) 40%,transparent)}
-.dashboard-metrics {grid-template-columns:repeat(6,minmax(0,1fr))}
-.dashboard-metrics .stat {--tone:var(--plot-1)}
-@media(min-width:1221px) and (max-width:1400px) {
-  .dashboard-metrics .stat {padding:12px 10px}
-  .dashboard-metrics .value {font-size:20px}
-  .dashboard-metrics .label {font-size:12px}
-}
-.dashboard-metrics .stat:nth-child(2) {--tone:var(--plot-2)}
-.dashboard-metrics .stat:nth-child(3) {--tone:var(--plot-3)}
-.dashboard-metrics .stat:nth-child(4) {--tone:var(--plot-6)}
-.dashboard-metrics .stat:nth-child(5) {--tone:var(--plot-5)}
-.dashboard-metrics .stat:nth-child(6) {--tone:var(--plot-4)}
-.dashboard-metrics .label::before {content:"";display:inline-block;width:8px;height:8px;border-radius:50%;
-  margin-right:6px;background:var(--tone)}
+.dashboard-metrics,.operations-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.dashboard-metrics .stat {padding:16px 18px}
+.dashboard-metrics .value {font-size:clamp(23px,2.15vw,32px);margin-top:8px}
+.dashboard-metrics .label,.stat-link .label {font-size:13px}
+.dashboard-metrics .stat:first-child .value {color:var(--accent)}
+.dashboard-metrics .stat .delta {font-size:13px}
+.dashboard-charts {grid-template-columns:minmax(0,1.32fr) minmax(360px,1fr)}
+.operations {margin-bottom:16px}
+.operations-grid {gap:1px;background:var(--line-2);border-radius:0 0 var(--r) var(--r);overflow:hidden}
+.stat-link {position:relative;background:var(--panel);padding:16px;min-width:0}
+.stat-link .label {padding-right:16px}
+.stat-link .value {font-size:21px}
+.stat-link .stat-arrow {position:absolute;top:19px;right:12px;color:var(--ink-3)}
+.stat-link:is(:hover,:focus-visible) {background:var(--accent-wash);box-shadow:none;transform:none;outline-offset:-3px}
+.stat-link:is(:hover,:focus-visible) :is(.label,.stat-arrow) {color:var(--accent)}
+.sidebar .nav-sec-head .caret {width:14px;opacity:1}
+.nav-sec-head.open .caret {transform:rotate(90deg)}
+.sidebar .nav-sec-n {font-size:12px;font-variant-numeric:tabular-nums}
 .search-trigger svg {flex:none}
 .search-trigger kbd {font:inherit;font-size:11px;border:1px solid var(--line);border-radius:6px;padding:1px 5px;color:var(--ink-2)}
 .search-box {display:flex;align-items:center;padding:6px 10px;gap:6px;border-bottom:1px solid var(--line)}
@@ -856,35 +860,39 @@ div.look-card{cursor:default}
   .panel,.brand-directory {top:var(--header-offset,118px)}
   .main :is(input,button,textarea,a,select) {scroll-margin-top:var(--header-offset,145px)}
 }
-@media(max-width:1220px){.dashboard-metrics {grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1090px) {
+  .dashboard-metrics,.operations-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dashboard-charts {grid-template-columns:minmax(0,1fr)}
+}
 @media(max-width:900px){
   .topbar {margin:12px 14px 0;padding:14px}
-  .mode-switch button {min-height:38px}
+  .mode-switch button,.sidebar .menu-btn,.search-close {min-height:44px;min-width:44px}
   .sidebar .menu-btn {border-radius:999px}
   .topbar-acts .btn {white-space:normal}
-  .topbar-acts .btn,.topbar .pill-row .chip {min-height:40px}
+  .topbar-acts .btn,.topbar .pill-row .chip {min-height:44px}
   .main {min-width:0}
   .search-trigger kbd {display:none}
 }
 @media(max-width:640px){
   .dashboard-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
   .dashboard-metrics .value {font-size:clamp(17px,5vw,21px)}
-  .dashboard-metrics .stat {padding:12px 10px}
+  .dashboard-metrics .stat,.stat-link {padding:13px 11px}
+  .stat-link .stat-arrow {top:16px;right:8px}
   .topbar .pill-row {max-width:100%}
   .topbar-acts {width:100%}
   .topbar-acts>.btn {flex:auto}
-  .topbar-acts:has(.pill-row[aria-label="Reporting period"]) .search-trigger {position:absolute;right:12px;top:12px;font-size:0;gap:0;width:42px;padding:0}
+  .topbar-acts:has(.pill-row[aria-label="Reporting period"]) .search-trigger {position:absolute;right:12px;top:12px;font-size:0;gap:0;width:44px;padding:0}
   .topbar:has(.pill-row[aria-label="Reporting period"]) {position:relative}
   .topbar:has(.pill-row[aria-label="Reporting period"]) .topbar-head {padding-right:44px}
   .toolbar .search {min-width:min(100%,180px)}
 }
-@media(max-width:355px){.dashboard-metrics {grid-template-columns:1fr}}
+@media(max-width:355px){.dashboard-metrics,.operations-grid {grid-template-columns:1fr}}
 
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
   @media screen and (not (prefers-reduced-transparency:reduce)) and (not (prefers-contrast:more)) and (not (forced-colors:active)) {
     body {background-image:var(--wash)}
     .auth {background:transparent}
-    .sidebar,.topbar,.auth-card,.search-dialog>.card,.kpi-row .card,.measure-grid>div {
+    .sidebar,.topbar,.auth-card,.search-dialog>.card,.content>.toolbar {
       -webkit-backdrop-filter:blur(25px) saturate(145%);
       backdrop-filter:blur(25px) saturate(145%);
     }
@@ -892,23 +900,29 @@ div.look-card{cursor:default}
       background:linear-gradient(125deg,var(--tint),transparent 44%),var(--veil);
       border-color:var(--rim);box-shadow:var(--depth);
     }
-    .content .card,.measure-grid>div,.content>.toolbar,.board>.col {
-      background:linear-gradient(135deg,var(--tint),transparent 45%),var(--pane);
-      border-color:var(--rim);box-shadow:var(--depth);
+    .content .card,.measure-grid>div {
+      background:var(--panel);border-color:var(--line);
+      box-shadow:0 3px 12px -6px rgba(28,51,94,.13);
     }
-    .content .card .card,.content .board .card {background:var(--panel);border-color:var(--line);box-shadow:var(--shadow)}
-    .content .dashboard-metrics .stat,.measure-grid>div {
-      background:radial-gradient(ellipse 125% 170% at 110% -20%,color-mix(in srgb,var(--tone,var(--accent)) 19%,transparent),transparent 73%),var(--pane);
+    .content .card .card {box-shadow:none}
+    .content>.toolbar {
+      background:var(--veil);box-shadow:var(--depth);border:1px solid var(--rim);
+      padding:8px;border-radius:var(--r);
     }
-    .card-head,.card-foot {background:var(--tint)}
-    .content>.toolbar {border:1px solid var(--rim);padding:10px;border-radius:var(--r)}
+    .sidebar,.topbar,.search-dialog>.card {border-color:var(--rim)}
+    .topbar {background:linear-gradient(165deg,var(--tint),transparent 38%),var(--veil)}
+    .topbar .pill-row {border-color:transparent}
+    .topbar .pill-row .chip.on {box-shadow:inset 0 1px var(--glint),0 1px 5px #142c5624}
+    .topbar .pill-row .chip:not(.on) {color:var(--ink-2)}
+    .topbar .pill-row .chip {min-width:44px}
+    .board>.col {background:var(--inset)}
     .content .t-wrap,.table {background:color-mix(in srgb,var(--panel) 85%,transparent)}
     .card>.t-wrap:only-child {border-radius:inherit}
     .sidebar .nav a.on,.mode-switch [aria-pressed=true] {
       background:linear-gradient(140deg,var(--glint),transparent 75%),var(--accent-wash);
       box-shadow:inset 0 1px var(--rim),0 2px 7px #203f7621;
     }
-    .sidebar .menu-btn,.btn:not(.btn-primary,.btn-danger,.btn-ghost,.on),.chip:not(.on) {
+    .sidebar .menu-btn,.topbar .btn:not(.btn-primary,.btn-danger,.btn-ghost,.on),.toolbar .btn:not(.btn-primary,.btn-danger,.btn-ghost,.on) {
       background:linear-gradient(175deg,var(--tint),transparent),var(--veil);
       box-shadow:inset 0 1px var(--glint),0 2px 4px #203f760c;
     }

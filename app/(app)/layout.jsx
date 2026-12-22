@@ -93,7 +93,12 @@ export default function WorkspaceLayout({ children }) {
       <aside className="sidebar">
         <div className="rail-head">
         <Link href="/" className="brand" onClick={() => setNavOpen(false)}>
-          <div className="brand-mark">Z</div>
+          <div className="brand-mark" aria-hidden="true">
+            <svg width="25" height="25" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round">
+              <path d="M5 5h18L5 23h18"/>
+              <path d="M5 9h8m2 10h8M5 17l6-6m6 6 6-6" stroke="#b6eeff" strokeWidth="1.8"/>
+            </svg>
+          </div>
           <div><span className="brand-name">Zarivia</span><span className="brand-sub">Business workspace</span></div>
         </Link>
         <div className="mode-switch" role="group" aria-label="Appearance">
@@ -122,7 +127,9 @@ export default function WorkspaceLayout({ children }) {
               <div className="nav-sec" key={group}>
                 <button type="button" className={`nav-sec-head ${shown ? 'open' : ''}`}
                   aria-expanded={shown} onClick={() => live ? setClosedPath(shown ? here : null) : toggleSection(group)}>
-                  <span className="caret" aria-hidden="true">{shown ? '▾' : '▸'}</span>
+                  <svg className="caret" aria-hidden="true" width="14" height="14" viewBox="0 0 14 14">
+                    <path d="m5 3 4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
                   <span className="nav-sec-name">{group}</span>
                   {!shown && <span className="nav-sec-n">{items.length}</span>}
                   {!shown && live && <span className="nav-dot" aria-hidden="true" />}

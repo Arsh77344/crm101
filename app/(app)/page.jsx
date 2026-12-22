@@ -88,10 +88,11 @@ export default function Dashboard() {
   const openReturns = d.returns.filter((r) => r.resolution === 'Pending');
   const live = d.campaigns.filter((c) => ['Running', 'Scheduled'].includes(c.status));
 
-  const bucket = Math.max(1, Math.round(range / 8));
-  const weeks = Array.from({ length: 8 }, (_, i) => {
-    const to = now - i * bucket * DAY;
-    return win(sold, 'ordered_at', to - bucket * DAY, to).reduce((s, o) => s + Number(o.total || 0), 0);
+  const segments = Math.min(range, 8);
+  const interval = R / segments;
+  const revenueTrend = Array.from({ length: segments }, (_, i) => {
+    const to = now - i * interval;
+    return win(sold, 'ordered_at', to - interval, to).reduce((s, o) => s + Number(o.total || 0), 0);
   }).reverse();
 
   const change = revPrev ? Math.round(((rev30 - revPrev) / revPrev) * 100) : null;
@@ -148,7 +149,7 @@ export default function Dashboard() {
   const topMax = Math.max(1, ...top.map((t) => t[1]));
 
   return (
-    <Page title="Today" sub="Sales, spending and open work"
+    <Page title="Dashboard" sub={`Sales and spending over the last ${range} days`}
       actions={<>
         <div className="pill-row" role="group" aria-label="Reporting period">
           {[7, 30, 90].map((n) => (
@@ -158,37 +159,17 @@ export default function Dashboard() {
       </>}>
 
       <div className="kpi-row dashboard-metrics" style={{ marginBottom: 12 }}>
-        <Stat label={`Revenue · ${range} days`} value={money(rev30)} spark={weeks}
+        <Stat label="Revenue" value={money(rev30)} spark={revenueTrend}
           delta={change === null ? `${ord30} orders` : `${change >= 0 ? '+' : ''}${change}% vs previous ${range} days`}
           tone={change === null ? '' : change >= 0 ? 'up' : 'down'} />
         <Stat label="Average order" value={money(aov)} delta={`${ord30} orders in ${range} days`} />
         <Stat label="Contribution" value={margin === null ? '—' : `${margin}%`}
           delta={cogs30 ? `${money(rev30 - cogs30)} after partner costs` : 'Add agreed costs to see this'} />
-        <Stat label="Repeat buyers" value={`${repeat}%`} delta={`${buyers} customers have ordered`} />
-        <Stat label={`Spent · ${range} days`} value={money(spend30)}
+        <Stat label="Spending" value={money(spend30)}
           delta={rev30 ? `${Math.round((spend30 / rev30) * 100)}% of revenue` : ''} />
-        <Stat label="Awaiting payment" value={money(awaiting)}
-          delta={`${d.payments.filter((p) => p.status === 'Link sent').length} links unpaid`} />
       </div>
 
-      <div className="kpi-row dashboard-metrics" style={{ marginBottom: 16 }}>
-        <Stat label="Open pipeline" value={money(openDeals.reduce((s, o) => s + Number(o.estimated_value || 0), 0))}
-          delta={`${openDeals.length} deals`} />
-        <Stat label="Owed to partners" value={money(owedNow)} delta="accrued on sales, unpaid" />
-        <Stat label="Parcels moving" value={moving.length}
-          delta={unbooked.length ? `${unbooked.length} still unbooked` : 'all booked'}
-          tone={unbooked.length ? 'down' : ''} />
-        <Stat label="Open returns" value={openReturns.length}
-          delta={openReturns.length ? money(openReturns.reduce((s, r) => s + Number(r.amount || 0), 0)) : 'none'} />
-        <Stat label="Tasks open" value={d.taskCount ?? '—'}
-          delta={d.overdueCount == null ? '' : d.overdueCount ? `${d.overdueCount} overdue` : 'nothing overdue'}
-          tone={d.overdueCount ? 'down' : ''} />
-        <Stat label="Limited stock" value={lowStock.length}
-          delta={lowStock.length ? 'check with the partner' : 'all available'}
-          tone={lowStock.length ? 'down' : ''} />
-      </div>
-
-      <div className="grid g2" style={{ marginBottom: 14 }}>
+      <div className="grid g2 dashboard-charts" style={{ marginBottom: 14 }}>
         <div className="card">
           <div className="card-head"><h3>Revenue, week by week</h3>
             <span className="small faint">last {weekly.length} weeks</span></div>
@@ -199,15 +180,40 @@ export default function Dashboard() {
           </div>
         </div>
         <div className="card">
-          <div className="card-head"><h3>Where the orders are</h3>
+          <div className="card-head"><h3>Order status</h3>
             <Link className="link small" href="/orders">Orders</Link></div>
           <div className="card-body">
             <Donut data={byStatus} size={150}
               centre={{ value: d.orders.length, label: 'orders' }}
-              caption="Every order on the books, by what stage it is at." />
+              caption="All orders, across all dates." />
           </div>
         </div>
       </div>
+
+      <section className="card operations" aria-labelledby="operations-title">
+        <div className="card-head"><h3 id="operations-title">Business overview</h3>
+          <span className="small muted">Across all dates</span>
+        </div>
+        <div className="operations-grid">
+          <Stat href="/payments" label="Awaiting payment" value={money(awaiting)}
+            delta={`${d.payments.filter((p) => p.status === 'Link sent').length} links unpaid`} />
+          <Stat href="/pipeline" label="Open pipeline" value={money(openDeals.reduce((s, o) => s + Number(o.estimated_value || 0), 0))}
+            delta={`${openDeals.length} deals`} />
+          <Stat href="/payables" label="Owed to partners" value={money(owedNow)} delta="accrued on sales, unpaid" />
+          <Stat href="/shipments" label="Parcels moving" value={moving.length}
+            delta={unbooked.length ? `${unbooked.length} still unbooked` : 'all booked'}
+            tone={unbooked.length ? 'down' : ''} />
+          <Stat href="/returns" label="Open returns" value={openReturns.length}
+            delta={openReturns.length ? money(openReturns.reduce((s, r) => s + Number(r.amount || 0), 0)) : 'none'} />
+          <Stat href="/tasks" label="Tasks open" value={d.taskCount ?? '—'}
+            delta={d.overdueCount == null ? '' : d.overdueCount ? `${d.overdueCount} overdue` : 'nothing overdue'}
+            tone={d.overdueCount ? 'down' : ''} />
+          <Stat href="/products" label="Limited stock" value={lowStock.length}
+            delta={lowStock.length ? 'check with the partner' : 'all available'}
+            tone={lowStock.length ? 'down' : ''} />
+          <Stat href="/contacts" label="Repeat buyers" value={`${repeat}%`} delta={`${buyers} customers have ordered`} />
+        </div>
+      </section>
 
       <div className="grid g2" style={{ marginBottom: 14 }}>
         <div className="card">
