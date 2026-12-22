@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { savedKeys } from "../_shared/keys.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -17,7 +18,7 @@ Deno.serve(async (req) => {
   const { data: { user } } = await asUser.auth.getUser();
   if (!user) return out({ error: "Sign in first." }, 401);
 
-  const key = Deno.env.get("NVIDIA_API_KEY") ?? "";
+  const key = (await savedKeys(["NVIDIA_API_KEY"])).NVIDIA_API_KEY;
   if (!key) return out({ error: "No NVIDIA_API_KEY set." }, 400);
 
   let p: any = {};

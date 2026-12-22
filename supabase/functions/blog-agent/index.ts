@@ -1,4 +1,5 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { fillKeys } from "../_shared/keys.ts";
 
 const headers = {
   "Access-Control-Allow-Origin": "*",
@@ -15,7 +16,9 @@ const providers = {
   gemini: ["https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "gemini-3.8-flash"],
   anthropic: ["https://api.anthropic.com/v1/messages", "claude-sonnet-5-5"],
 };
-const key = (id: string) => env(id.toUpperCase() + "_API_KEY");
+const KEYS: Record<string, string> = {};
+const SECRET = Object.fromEntries(Object.keys(providers).map((id) => [id, id.toUpperCase() + "_API_KEY"]));
+const key = (id: string) => KEYS[id] || "";
 const system = `You are a marketing editor. Write a complete original article for the requested reader.
 Open with a specific reader problem. Give concrete advice, examples, and descriptive Markdown ## headings.
 Use keywords naturally. Finish with a relevant next step. Follow the requested language and voice.
@@ -27,6 +30,7 @@ body (the complete Markdown article without the title). No HTML or code fences.`
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response("ok", { headers });
   if (req.method !== "POST") return reply({error:"Use POST."},405);
+  await fillKeys(KEYS, SECRET);
   const client = createClient(env("SUPABASE_URL"),env("SUPABASE_ANON_KEY"),{
     global:{headers:{Authorization:req.headers.get("Authorization") || ""}},
   });

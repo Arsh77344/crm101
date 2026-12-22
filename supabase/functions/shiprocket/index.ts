@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { savedKeys } from "../_shared/keys.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -10,8 +11,8 @@ const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
 const BASE = "https://apiv2.shiprocket.in/v1/external";
-const EMAIL = Deno.env.get("SHIPROCKET_EMAIL") ?? "";
-const PASSWORD = Deno.env.get("SHIPROCKET_PASSWORD") ?? "";
+let EMAIL = "";
+let PASSWORD = "";
 // A fallback for stock the brand of which is unknown. Every vendor has their
 // own pickup point; this is only for pieces with no brand against them.
 const FALLBACK_PICKUP = Deno.env.get("SHIPROCKET_PICKUP_LOCATION") ?? "Primary";
@@ -24,8 +25,7 @@ const TOKEN_HOURS = 20;
 
 async function login() {
   if (!EMAIL || !PASSWORD) {
-    throw new Error("No Shiprocket credentials. Add SHIPROCKET_EMAIL and SHIPROCKET_PASSWORD to "
-      + "this project's Edge Function secrets. They come from an API user in Shiprocket under "
+    throw new Error("No Shiprocket credentials. Connect Shiprocket on the Integrations page. They come from an API user in Shiprocket under "
       + "Settings > API > Configure, not from your own login.");
   }
   const res = await fetch(`${BASE}/auth/login`, {
@@ -182,6 +182,7 @@ function orderPayload(order: any, items: any[], pickup: string, suffix: string) 
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  ({ SHIPROCKET_EMAIL: EMAIL, SHIPROCKET_PASSWORD: PASSWORD } = await savedKeys(["SHIPROCKET_EMAIL", "SHIPROCKET_PASSWORD"]));
 
   const url = Deno.env.get("SUPABASE_URL")!;
   const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -217,7 +218,7 @@ Deno.serve(async (req) => {
       const configured = Boolean(EMAIL && PASSWORD);
       if (!configured) {
         return json({ configured: false, connected: false, pickups,
-          note: "Add SHIPROCKET_EMAIL and SHIPROCKET_PASSWORD to Edge Function secrets." });
+          note: "Connect Shiprocket on the Integrations page." });
       }
       try {
         const { cached } = await tokenFor(admin);

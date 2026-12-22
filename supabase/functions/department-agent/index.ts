@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { fillKeys } from "../_shared/keys.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -272,6 +273,7 @@ async function claudeCall(system: string, user: string) {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  await fillKeys(KEYS, SECRET);
 
   const url = Deno.env.get("SUPABASE_URL")!;
   const anon = Deno.env.get("SUPABASE_ANON_KEY")!;

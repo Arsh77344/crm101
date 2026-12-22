@@ -17,20 +17,26 @@ ended up running with no source in this repository at all.
 | `competitor-scan` | yes | the app, signed in |
 | `blog-agent` | yes | the app, signed in |
 | `team-access` | yes | the Team page; checks the caller is an owner or admin |
+| `department-agent` | yes | the app, signed in |
+| `nim-models` | yes | the app, signed in |
+| `connections` | no | the Integrations page, and services returning from a sign-in. Checks both itself |
+| `shiprocket` | no | the app and the scheduler. Checks both itself |
 | `campaign-agent` | no | a browser redirect, which carries no user token |
 | `whatsapp-agent` | no | Meta's webhook, which carries no user token |
 | `batch-runner` | no | pg_cron, which has no user. Checks a Vault secret itself |
 
-The JWT column is not a default. The three marked `no` are reached by callers
+The JWT column is not a default. Those marked `no` are reached by callers
 that cannot present a signed-in user's token, so deploying them with
 verification on would lock out the only callers they have.
 
-## Running here with no source in this repository
+`go` and `track` are live and have source here, but the workflow does not deploy
+them yet.
 
-`department-agent`, `go`, `nim-models`, `track` and `shiprocket` are live and
-have no source here. The workflow skips anything it cannot find rather than
-deleting it, so they are untouched — but they cannot be rebuilt from this
-repository, and a change to one still means editing it by hand.
+## Keys
+
+Functions read keys through `_shared/keys.ts`: a key connected on the
+Integrations page (Vault, names starting `conn:`) wins over the Edge Function
+secret of the same name.
 
 _Deploys run from `.github/workflows/functions.yml`._
 

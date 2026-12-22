@@ -1022,3 +1022,19 @@ div.look-card{cursor:default}
 @media(forced-colors:active) {
   .sidebar .nav a.on,.mode-switch [aria-pressed=true],.chip.on {outline:2px solid Highlight;outline-offset:-3px}
 }
+
+/* ============ integrations ============ */
+.conn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;align-items:start}
+.conn{display:flex;flex-direction:column;gap:10px;padding:16px;background:var(--panel);
+  border:1px solid var(--line);border-radius:var(--r-lg)}
+.conn.is-on{border-color:var(--pos)}
+.conn.is-bad{border-color:var(--neg)}
+.conn.is-open{grid-column:1/-1}
+.conn-top{display:flex;align-items:center;gap:10px}
+.conn-name{font-weight:600;flex:1;min-width:0}
+.conn-state{display:inline-flex;align-items:center;gap:6px}
+.conn-state::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.conn-steps{margin:0;padding-left:18px;font-size:13px;color:var(--ink-2)}
+.conn-steps li{margin-bottom:4px}
+.conn-form{max-width:560px}
+

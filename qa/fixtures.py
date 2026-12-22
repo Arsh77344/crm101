@@ -158,7 +158,7 @@ ROWS = {
  "automations": [{"automation_id": "au1", "name": "Rule", "trigger_event": "X", "action": "Y",
                   "channel": "Internal", "template": "", "enabled": True, "run_count": 0,
                   "created_at": "2026-09-01T00:00:00Z"}],
- "integrations": [{"integration_id": "i1", "provider": "Wix", "category": "Storefront",
+ "integrations": [{"integration_id": "i1", "provider": "Wix", "slug": "wix", "category": "Storefront",
                    "status": "Disconnected", "config": {}, "last_checked_at": None, "notes": "Sync"}],
  "showrooms": [{"showroom_id": S[0], "contact_id": C[0], "company_id": None, "slug": "s0",
                 "title": "Showroom", "intro_text": "Hi", "cta_text": "Reply", "pricing_mode": "Retail",
