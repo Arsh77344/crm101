@@ -18,8 +18,5 @@ jobs:
       - run: python3 qa/classes.py && python3 qa/glass.py
       - run: npm ci
       - run: node --test tests/*.test.mjs
-      - run: npm run build
-        env:
-          NEXT_PUBLIC_BASE_PATH: /crm101
-          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder
+      - run: pip install playwright && python -m playwright install chromium
+      - run: bash qa/run.sh

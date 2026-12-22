@@ -674,7 +674,7 @@ div.look-card{cursor:default}
 
 /* Controls keep their hit areas when columns collapse. */
 .category-filter,.detail-switch {gap:6px;flex-wrap:wrap;padding:7px;border-radius:var(--r);background:var(--panel);border:1px solid var(--line)}
-.category-filter {margin-bottom:14px}
+.content>.category-filter {margin-bottom:14px}
 .category-filter .chip,.detail-switch .chip {min-height:36px;white-space:normal;overflow-wrap:anywhere}
 .brand-picker {display:none}
 .studio-grid {grid-template-columns:minmax(176px,21%) minmax(0,1fr) minmax(300px,35%);align-items:start}
@@ -688,6 +688,7 @@ div.look-card{cursor:default}
   .studio-grid>.card:first-child .card-body {max-height:168px}
 }
 @media(max-width:960px) {
+  .shell {--competitor-shelf:300px}
   .brand-picker {display:flex;align-items:flex-end;gap:8px;padding:10px}
   .brand-picker label {flex:1;min-width:0;display:grid;gap:4px;font-size:13px;color:var(--ink-2)}
   .brand-picker select {width:100%;min-width:0;min-height:44px;font-size:16px;color:var(--ink)}
@@ -981,7 +982,7 @@ div.look-card{cursor:default}
       background:var(--glass);border-radius:var(--r);box-shadow:var(--depth);
     }
     .toolbar {padding:8px;border:1px solid var(--rim)}
-    .shell:has(.competitor-grid) {--shelf-height:245px}
+    .shell:has(.competitor-grid) {--shelf-height:var(--competitor-shelf,245px)}
     .shell:has(.studio-grid),.shell:has(.content>.toolbar) {--shelf-height:168px}
     .content .brand-directory,.content .campaign-rail {
       background:var(--glass-rail);box-shadow:var(--depth);border-color:var(--rim)
@@ -990,9 +991,6 @@ div.look-card{cursor:default}
       background:color-mix(in srgb,var(--shelf) 32%,var(--glass));
       box-shadow:inset 0 1px 1px var(--glint);
       border-bottom:1px solid var(--line-2)
-    }
-    @media(max-width:960px) {
-      .shell:has(.competitor-grid) {--shelf-height:300px}
     }
     .shell .sidebar,.main .topbar,.main .kpi-row .card,.content>.toolbar,.measure-grid>div,.category-filter,.detail-switch {
       border:1px solid var(--rim);background:var(--glass);box-shadow:var(--depth);
