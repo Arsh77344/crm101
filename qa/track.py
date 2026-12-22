@@ -68,7 +68,7 @@ def run():
             if secret.lower() in txt.lower():
                 bad.append(f"{secret!r} appears on the customer page")
 
-        pg.screenshot(path="/home/claude/shots/track-ok.png", full_page=True)
+        pg.screenshot(full_page=True)
 
         # 3. every wrong token says the same thing and shows no order
         for label, tok in [("a wrong token", "0" * 32), ("an order number", "ZRV-1044"),
