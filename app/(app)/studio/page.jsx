@@ -302,8 +302,8 @@ export default function Studio() {
                 <Link className="link" href="/occasions">The calendar</Link>
               </div>)}
             <div className="field" style={{ marginBottom: 9 }}>
-              <label>Which market is this for</label>
-              <input value={market || marketOf} placeholder="South India · Tamil Nadu · Gulf NRI · all of India"
+              <label htmlFor="studio-market">Which market is this for</label>
+              <input id="studio-market" value={market || marketOf} placeholder="South India · Tamil Nadu · Gulf NRI · all of India"
                 onChange={(e) => setMarket(e.target.value)} />
               <span className="hint">
                 The single thing that most changes a campaign: the festival it is timed to, the
@@ -452,8 +452,8 @@ export default function Studio() {
                   {thread?.status !== 'Approved' && (
                     <>
                       <div className="field" style={{ marginBottom: 0 }}>
-                        <label>Creatives per post</label>
-                        <select value={perPost} style={{ width: 90 }}
+                        <label htmlFor="studio-count">Creatives per post</label>
+                        <select id="studio-count" value={perPost} style={{ width: 90 }}
                           onChange={(e) => setPerPost(Number(e.target.value))}>
                           {[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
                         </select>

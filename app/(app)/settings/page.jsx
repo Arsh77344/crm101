@@ -130,17 +130,17 @@ export default function Settings() {
                   const long = ['brand_voice', 'brand_sells', 'brand_audience'].includes(key);
                   return (
                     <form key={key} className="field" style={{ marginBottom: 0 }} onSubmit={(e) => save(e, key)}>
-                      <label>{label}</label>
+                      <label htmlFor={`setting-${key}`}>{label}</label>
                       {long ? (
                         <>
-                          <textarea name="setting_value" defaultValue={row.setting_value || ''} disabled={!manager}
+                          <textarea id={`setting-${key}`} name="setting_value" defaultValue={row.setting_value || ''} disabled={!manager}
                             style={{ minHeight: key === 'brand_voice' ? 92 : 56 }} />
                           {manager && <button className="btn btn-sm" style={{ alignSelf: 'flex-start', marginTop: 5 }}>
                             {saved === key ? 'Saved' : 'Save'}</button>}
                         </>
                       ) : (
                         <div className="row" style={{ gap: 8 }}>
-                          <input name="setting_value" defaultValue={row.setting_value || ''} disabled={!manager} />
+                          <input id={`setting-${key}`} name="setting_value" defaultValue={row.setting_value || ''} disabled={!manager} />
                           {manager && <button className="btn btn-sm">{saved === key ? 'Saved' : 'Save'}</button>}
                         </div>)}
                       {hint && <span className="hint">{hint}</span>}
@@ -170,18 +170,18 @@ export default function Settings() {
             </button>
           </div>
           <form className="card-foot" onSubmit={saveMe}>
-            <div className="field"><label>Your name</label>
-              <input name="full_name" defaultValue={profile?.full_name || ''} autoComplete="name" required /></div>
-            <div className="field"><label>Phone</label>
-              <input name="phone" type="tel" defaultValue={profile?.phone || ''} autoComplete="tel" /></div>
+            <div className="field"><label htmlFor="profile-full_name">Your name</label>
+              <input id="profile-full_name" name="full_name" defaultValue={profile?.full_name || ''} autoComplete="name" required /></div>
+            <div className="field"><label htmlFor="profile-phone">Phone</label>
+              <input id="profile-phone" name="phone" type="tel" defaultValue={profile?.phone || ''} autoComplete="tel" /></div>
             <button className="btn btn-sm">Save details</button>
             {meMsg && <div className="small" style={{ marginTop: 8 }}>{meMsg}</div>}
           </form>
           <form id="password" className="card-foot" onSubmit={changePassword}>
-            <div className="field"><label>New password</label>
-              <input name="password" type="password" minLength={8} autoComplete="new-password" required /></div>
-            <div className="field"><label>Confirm new password</label>
-              <input name="confirm" type="password" minLength={8} autoComplete="new-password" required /></div>
+            <div className="field"><label htmlFor="profile-password">New password</label>
+              <input id="profile-password" name="password" type="password" minLength={8} autoComplete="new-password" required /></div>
+            <div className="field"><label htmlFor="profile-confirm">Confirm new password</label>
+              <input id="profile-confirm" name="confirm" type="password" minLength={8} autoComplete="new-password" required /></div>
             <button className="btn btn-primary btn-sm">Change password</button>
             {pwMsg && <div className="small" style={{ marginTop: 8 }}>{pwMsg}</div>}
           </form>
