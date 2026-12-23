@@ -29,15 +29,24 @@ function Campaigns() {
       contacts: contacts.data || [], products: products.data || [] };
   }, []);
 
+  function campaignValues(form) {
+    const values = formValues(form);
+    values.campaign_name = values.campaign_name.trim();
+    if (!values.campaign_name) throw new Error('Enter a campaign name.');
+    if (values.start_date && values.end_date && values.end_date < values.start_date)
+      throw new Error('Choose an end date on or after the start date.');
+    return values;
+  }
+
   async function createCampaign(e) {
     e.preventDefault();
-    try { const row = await insertRow('campaigns', formValues(e.target)); e.target.reset(); q.reload();
+    try { const row = await insertRow('campaigns', campaignValues(e.target)); e.target.reset(); q.reload();
       if (row) router.replace(`/campaigns?id=${row.campaign_id}`); }
     catch (e2) { setErr(e2.message); }
   }
   async function saveCampaign(e, cid) {
     e.preventDefault();
-    try { await updateRow('campaigns', 'campaign_id', cid, formValues(e.target)); q.reload(); }
+    try { await updateRow('campaigns', 'campaign_id', cid, campaignValues(e.target)); q.reload(); }
     catch (e2) { setErr(e2.message); }
   }
   async function addPost(e, cid) {
@@ -71,7 +80,7 @@ function Campaigns() {
     const pool = d.contacts.filter((p) => !memberIds.has(p.contact_id) && audienceFit(p));
     const candidates = pool.filter((p) => !p.blocked && (!channelKey || p[channelKey]));
     const withheld = pool.length - candidates.length;
-    const pct = current.budget ? Math.min(100, Math.round((Number(current.spend || 0) / Number(current.budget)) * 100)) : 0;
+    const pct = current.budget ? Math.round((Number(current.spend || 0) / Number(current.budget)) * 100) : 0;
 
     return (
       <Page title={current.campaign_name} sub={`${current.objective} · ${current.channel} · ${current.audience_type} audience`}
@@ -103,17 +112,17 @@ function Campaigns() {
               )}
               <form className="card-foot" onSubmit={(e) => addPost(e, id)}>
                 <div className="form-grid">
-                  <div className="field"><label>Title</label><input name="title" required placeholder="Reel — magenta jangla close-up" /></div>
-                  <div className="field"><label>Channel</label>
-                    <select name="channel" defaultValue={current.channel}>{CHANNELS.map((o) => <option key={o}>{o}</option>)}</select></div>
-                  <div className="field"><label>Product</label>
-                    <select name="product_id" defaultValue=""><option value="">—</option>
+                  <div className="field"><label htmlFor="campaign-title-1">Title</label><input id="campaign-title-1" name="title" required placeholder="Reel — magenta jangla close-up" /></div>
+                  <div className="field"><label htmlFor="campaign-channel-2">Channel</label>
+                    <select id="campaign-channel-2" name="channel" defaultValue={current.channel}>{CHANNELS.map((o) => <option key={o}>{o}</option>)}</select></div>
+                  <div className="field"><label htmlFor="campaign-product_id-3">Product</label>
+                    <select id="campaign-product_id-3" name="product_id" defaultValue=""><option value="">—</option>
                       {d.products.map((p) => <option key={p.product_id} value={p.product_id}>{p.public_product_name}</option>)}</select></div>
-                  <div className="field"><label>Scheduled for</label><input name="scheduled_for" type="datetime-local" /></div>
-                  <div className="field full"><label>Copy</label><textarea name="body" placeholder="The hook, the body, the call to action." /></div>
-                  <div className="field"><label>Hashtags</label><input name="hashtags" placeholder="#banarasi #handloom" /></div>
-                  <div className="field"><label>Status</label>
-                    <select name="status" defaultValue="Idea">{POST_STATUS.map((s) => <option key={s}>{s}</option>)}</select></div>
+                  <div className="field"><label htmlFor="campaign-scheduled_for-4">Scheduled for</label><input id="campaign-scheduled_for-4" name="scheduled_for" type="datetime-local" /></div>
+                  <div className="field full"><label htmlFor="campaign-body-5">Copy</label><textarea id="campaign-body-5" name="body" placeholder="The hook, the body, the call to action." /></div>
+                  <div className="field"><label htmlFor="campaign-hashtags-6">Hashtags</label><input id="campaign-hashtags-6" name="hashtags" placeholder="#banarasi #handloom" /></div>
+                  <div className="field"><label htmlFor="campaign-status-7">Status</label>
+                    <select id="campaign-status-7" name="status" defaultValue="Idea">{POST_STATUS.map((s) => <option key={s}>{s}</option>)}</select></div>
                 </div>
                 <button className="btn btn-primary btn-sm">Add to plan</button>
               </form>
@@ -137,30 +146,30 @@ function Campaigns() {
             <form className="card" onSubmit={(e) => saveCampaign(e, id)}>
               <div className="card-head"><h3>Campaign settings</h3></div>
               <div className="card-body">
-                <div className="field"><label>Name</label><input name="campaign_name" defaultValue={current.campaign_name} /></div>
-                <div className="field"><label>Status</label>
-                  <select name="status" defaultValue={current.status}>{STATUS.map((s) => <option key={s}>{s}</option>)}</select></div>
-                <div className="field"><label>Objective</label>
-                  <select name="objective" defaultValue={current.objective}>{OBJECTIVES.map((s) => <option key={s}>{s}</option>)}</select></div>
-                <div className="field"><label>Channel</label>
-                  <select name="channel" defaultValue={current.channel}>{CHANNELS.map((s) => <option key={s}>{s}</option>)}</select></div>
-                <div className="field"><label>Audience</label>
-                  <select name="audience_type" defaultValue={current.audience_type}>
+                <div className="field"><label htmlFor="campaign-campaign_name-8">Name</label><input id="campaign-campaign_name-8" name="campaign_name" required defaultValue={current.campaign_name} /></div>
+                <div className="field"><label htmlFor="campaign-status-9">Status</label>
+                  <select id="campaign-status-9" name="status" defaultValue={current.status}>{STATUS.map((s) => <option key={s}>{s}</option>)}</select></div>
+                <div className="field"><label htmlFor="campaign-objective-10">Objective</label>
+                  <select id="campaign-objective-10" name="objective" defaultValue={current.objective}>{OBJECTIVES.map((s) => <option key={s}>{s}</option>)}</select></div>
+                <div className="field"><label htmlFor="campaign-channel-11">Channel</label>
+                  <select id="campaign-channel-11" name="channel" defaultValue={current.channel}>{CHANNELS.map((s) => <option key={s}>{s}</option>)}</select></div>
+                <div className="field"><label htmlFor="campaign-audience_type-12">Audience</label>
+                  <select id="campaign-audience_type-12" name="audience_type" defaultValue={current.audience_type}>
                     <option>All</option><option>B2C</option><option>B2B</option></select></div>
                 <div className="row" style={{ gap: 10 }}>
-                  <div className="field" style={{ flex: 1 }}><label>Budget</label>
-                    <input name="budget" type="number" step="0.01" defaultValue={current.budget ?? ''} /></div>
-                  <div className="field" style={{ flex: 1 }}><label>Spend</label>
-                    <input name="spend" type="number" step="0.01" defaultValue={current.spend ?? 0} /></div>
+                  <div className="field" style={{ flex: 1 }}><label htmlFor="campaign-budget-13">Budget</label>
+                    <input id="campaign-budget-13" name="budget" type="number" min="0" step="0.01" defaultValue={current.budget ?? ''} /></div>
+                  <div className="field" style={{ flex: 1 }}><label htmlFor="campaign-spend-14">Spend</label>
+                    <input id="campaign-spend-14" name="spend" type="number" min="0" step="0.01" defaultValue={current.spend ?? 0} /></div>
                 </div>
                 <div className="row" style={{ gap: 10 }}>
-                  <div className="field" style={{ flex: 1 }}><label>Starts</label>
-                    <input name="start_date" type="date" defaultValue={current.start_date || ''} /></div>
-                  <div className="field" style={{ flex: 1 }}><label>Ends</label>
-                    <input name="end_date" type="date" defaultValue={current.end_date || ''} /></div>
+                  <div className="field" style={{ flex: 1 }}><label htmlFor="campaign-start_date-15">Starts</label>
+                    <input id="campaign-start_date-15" name="start_date" type="date" defaultValue={current.start_date || ''} /></div>
+                  <div className="field" style={{ flex: 1 }}><label htmlFor="campaign-end_date-16">Ends</label>
+                    <input id="campaign-end_date-16" name="end_date" type="date" defaultValue={current.end_date || ''} /></div>
                 </div>
-                <div className="field"><label>Offer</label><input name="offer" defaultValue={current.offer || ''} /></div>
-                <div className="field"><label>The brief</label><textarea name="brief" defaultValue={current.brief || ''} /></div>
+                <div className="field"><label htmlFor="campaign-offer-17">Offer</label><input id="campaign-offer-17" name="offer" defaultValue={current.offer || ''} /></div>
+                <div className="field"><label htmlFor="campaign-brief-18">The brief</label><textarea id="campaign-brief-18" name="brief" defaultValue={current.brief || ''} /></div>
               </div>
               <div className="card-foot"><button className="btn btn-primary">Save campaign</button></div>
             </form>
@@ -207,7 +216,7 @@ function Campaigns() {
       <div className="grid" style={{ gridTemplateColumns: '1fr 340px' }}>
         <div className="card">
           <div className="card-head"><h3>All campaigns</h3></div>
-          {d.camps.length === 0 ? <Empty title="No campaigns yet" hint="Start one on the right." /> : (
+          {d.camps.length === 0 ? <Empty title="No campaigns yet" hint="Use the New campaign form to start." /> : (
             <div className="t-wrap"><table className="table">
               <thead><tr><th>Campaign</th><th>Channel</th><th>Audience</th><th className="num">People</th>
                 <th className="num">Posts</th><th>Status</th><th></th></tr></thead>
@@ -228,18 +237,18 @@ function Campaigns() {
         <form className="card" onSubmit={createCampaign}>
           <div className="card-head"><h3>New campaign</h3></div>
           <div className="card-body">
-            <div className="field"><label>Campaign name</label><input name="campaign_name" required placeholder="Festive Edit — Instagram" /></div>
-            <div className="field"><label>Objective</label>
-              <select name="objective" defaultValue="Sales">{OBJECTIVES.map((o) => <option key={o}>{o}</option>)}</select></div>
-            <div className="field"><label>Channel</label>
-              <select name="channel" defaultValue="Instagram">{CHANNELS.map((o) => <option key={o}>{o}</option>)}</select></div>
-            <div className="field"><label>Audience</label>
-              <select name="audience_type" defaultValue="B2C"><option>All</option><option>B2C</option><option>B2B</option></select></div>
-            <div className="field"><label>Budget</label><input name="budget" type="number" step="0.01" placeholder="25000" /></div>
-            <div className="field"><label>Starts</label><input name="start_date" type="date" /></div>
-            <div className="field"><label>Ends</label><input name="end_date" type="date" /></div>
-            <div className="field"><label>The brief</label>
-              <textarea name="brief" placeholder="Who it is for, what it says, what it should achieve." /></div>
+            <div className="field"><label htmlFor="campaign-campaign_name-19">Campaign name</label><input id="campaign-campaign_name-19" name="campaign_name" required placeholder="Festive Edit — Instagram" /></div>
+            <div className="field"><label htmlFor="campaign-objective-20">Objective</label>
+              <select id="campaign-objective-20" name="objective" defaultValue="Sales">{OBJECTIVES.map((o) => <option key={o}>{o}</option>)}</select></div>
+            <div className="field"><label htmlFor="campaign-channel-21">Channel</label>
+              <select id="campaign-channel-21" name="channel" defaultValue="Instagram">{CHANNELS.map((o) => <option key={o}>{o}</option>)}</select></div>
+            <div className="field"><label htmlFor="campaign-audience_type-22">Audience</label>
+              <select id="campaign-audience_type-22" name="audience_type" defaultValue="B2C"><option>All</option><option>B2C</option><option>B2B</option></select></div>
+            <div className="field"><label htmlFor="campaign-budget-23">Budget</label><input id="campaign-budget-23" name="budget" type="number" min="0" step="0.01" placeholder="25000" /></div>
+            <div className="field"><label htmlFor="campaign-start_date-24">Starts</label><input id="campaign-start_date-24" name="start_date" type="date" /></div>
+            <div className="field"><label htmlFor="campaign-end_date-25">Ends</label><input id="campaign-end_date-25" name="end_date" type="date" /></div>
+            <div className="field"><label htmlFor="campaign-brief-26">The brief</label>
+              <textarea id="campaign-brief-26" name="brief" placeholder="Who it is for, what it says, what it should achieve." /></div>
           </div>
           <div className="card-foot"><button className="btn btn-primary">Create campaign</button></div>
         </form>

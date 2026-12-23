@@ -8,6 +8,7 @@ const STAGES = ['New', 'Qualified', 'Proposal', 'Negotiation', 'Won', 'Lost'];
 
 export default function Pipeline() {
   const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
   const q = useQuery(async (c) => {
     const [deals, contacts] = checkResults(await Promise.all([
       c.from('opportunities').select('*,contacts(full_name),companies(company_name)').order('estimated_value', { ascending: false }),
@@ -17,13 +18,22 @@ export default function Pipeline() {
   }, []);
 
   async function move(id, stage) {
+    if (busy) return;
+    setBusy(true); setErr('');
     try { await updateRow('opportunities', 'opportunity_id', id, { stage }); q.reload(); }
     catch (e) { setErr(e.message); }
+    finally { setBusy(false); }
   }
   async function create(e) {
     e.preventDefault();
-    try { await insertRow('opportunities', formValues(e.target)); e.target.reset(); q.reload(); }
+    if (busy) return;
+    const values = formValues(e.target);
+    values.name = values.name.trim();
+    if (!values.name) { setErr('Enter a deal name.'); return; }
+    setBusy(true); setErr('');
+    try { await insertRow('opportunities', values); e.target.reset(); q.reload(); }
     catch (e2) { setErr(e2.message); }
+    finally { setBusy(false); }
   }
 
   if (q.loading) return <Page title="Pipeline"><Loading /></Page>;
@@ -48,7 +58,7 @@ export default function Pipeline() {
                   <div className="small muted">{d.companies?.company_name || d.contacts?.full_name || '—'}</div>
                   <div className="val">{money(d.estimated_value, d.currency)}</div>
                   {d.expected_close_date && <div className="small faint">Close {when(d.expected_close_date)}</div>}
-                  <select value={d.stage} onChange={(e) => move(d.opportunity_id, e.target.value)}
+                  <select aria-label={`Stage for ${d.name}`} disabled={busy} value={d.stage} onChange={(e) => move(d.opportunity_id, e.target.value)}
                     style={{ width: '100%', marginTop: 8, fontSize: 12, padding: '4px 6px', borderRadius: 6, border: '1px solid var(--line)' }}>
                     {STAGES.map((s) => <option key={s}>{s}</option>)}
                   </select>
@@ -60,16 +70,16 @@ export default function Pipeline() {
       <form className="card" onSubmit={create}>
         <div className="card-head"><h3>Add a deal</h3></div>
         <div className="card-body"><div className="form-grid">
-          <div className="field"><label>Deal name</label><input name="name" required placeholder="Spring cotton order — 40 pieces" /></div>
-          <div className="field"><label>Contact</label>
-            <select name="contact_id" defaultValue=""><option value="">—</option>
+          <div className="field"><label htmlFor="deal-name-1">Deal name</label><input id="deal-name-1" name="name" required placeholder="Spring cotton order — 40 pieces" /></div>
+          <div className="field"><label htmlFor="deal-contact_id-2">Contact</label>
+            <select id="deal-contact_id-2" name="contact_id" defaultValue=""><option value="">—</option>
               {(q.data?.contacts || []).map((c) => <option key={c.contact_id} value={c.contact_id}>{c.full_name}</option>)}</select></div>
-          <div className="field"><label>Estimated value</label><input name="estimated_value" type="number" step="0.01" /></div>
-          <div className="field"><label>Stage</label><select name="stage" defaultValue="New">{STAGES.map((s) => <option key={s}>{s}</option>)}</select></div>
-          <div className="field"><label>Expected close</label><input name="expected_close_date" type="date" /></div>
-          <div className="field full"><label>Notes</label><textarea name="notes" /></div>
+          <div className="field"><label htmlFor="deal-estimated_value-3">Estimated value</label><input id="deal-estimated_value-3" name="estimated_value" type="number" min="0" step="0.01" /></div>
+          <div className="field"><label htmlFor="deal-stage-4">Stage</label><select id="deal-stage-4" name="stage" defaultValue="New">{STAGES.map((s) => <option key={s}>{s}</option>)}</select></div>
+          <div className="field"><label htmlFor="deal-expected_close_date-5">Expected close</label><input id="deal-expected_close_date-5" name="expected_close_date" type="date" /></div>
+          <div className="field full"><label htmlFor="deal-notes-6">Notes</label><textarea id="deal-notes-6" name="notes" /></div>
         </div></div>
-        <div className="card-foot"><button className="btn btn-primary">Add deal</button></div>
+        <div className="card-foot"><button className="btn btn-primary" disabled={busy}>Add deal</button></div>
       </form>
     </Page>
   );

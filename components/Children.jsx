@@ -27,7 +27,7 @@ export default function Children({ cfg, parentId }) {
     finally { setBusy(false); }
   }
   async function drop(row) {
-    if (busy) return;
+    if (busy || !window.confirm('Remove this item? This cannot be undone.')) return;
     setBusy(true); setErr('');
     try {
       if (cfg.pkCols) {

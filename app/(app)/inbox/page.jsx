@@ -223,7 +223,7 @@ export default function Inbox() {
               <div className="card-foot stack" style={{ gap: 8 }}>
                 <div className="field" style={{ marginBottom: 0 }}>
                   <label>Your reply</label>
-                  <textarea disabled={Boolean(busy) || !loaded} maxLength={4000} value={answer} style={{ minHeight: 64 }}
+                  <textarea aria-label="Reply to customer" disabled={Boolean(busy) || !loaded} maxLength={4000} value={answer} style={{ minHeight: 64 }}
                     placeholder="Answer them yourself…"
                     onChange={(e) => setAnswer(e.target.value)}
                     onKeyDown={(e) => {
@@ -256,8 +256,8 @@ export default function Inbox() {
                 conversation is touched and nothing is sent.
               </div>
               <div className="field" style={{ marginBottom: 0 }}>
-                <label>What they say</label>
-                <textarea value={tryText} style={{ minHeight: 56 }}
+                <label htmlFor="test-message">What they say</label>
+                <textarea id="test-message" value={tryText} style={{ minHeight: 56 }}
                   placeholder="Is this one still available? · Can you give me a discount?"
                   onChange={(e) => setTryText(e.target.value)}
                   onKeyDown={(e) => {
@@ -268,8 +268,8 @@ export default function Inbox() {
               </div>
               <div className="row wrap" style={{ gap: 9 }}>
                 <div className="field" style={{ marginBottom: 0, width: 192 }}>
-                  <label>From</label>
-                  <input value={tryFrom} onChange={(e) => setTryFrom(e.target.value)} />
+                  <label htmlFor="test-from">From</label>
+                  <input id="test-from" value={tryFrom} onChange={(e) => setTryFrom(e.target.value)} />
                 </div>
                 <span className="spacer" />
                 <button className="btn btn-primary btn-sm" onClick={tryOne}

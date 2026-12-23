@@ -16,10 +16,22 @@ with sync_playwright() as pw:
     pg=b.new_page(viewport={'width':1200,'height':850})
     pg.route('**/*',stub)
     pg.add_init_script("localStorage.setItem('sb-stub-auth-token', JSON.stringify(%s));" % json.dumps(H.SESSION))
+    pg.goto(H.BASE+'/campaigns/',wait_until='networkidle')
+    pg.get_by_label('Campaign name',exact=True).fill('Test window')
+    pg.get_by_label('Starts',exact=True).fill('2026-12-20')
+    pg.get_by_label('Ends',exact=True).fill('2026-12-19')
+    pg.get_by_text('Create campaign',exact=True).click()
+    pg.get_by_text('Choose an end date',exact=False).wait_for(timeout=4500)
+    print('Rejected reversed campaign dates')
+    pg.goto(H.BASE+'/pipeline/',wait_until='networkidle')
+    pg.get_by_label('Deal name',exact=True).fill('Mock deal')
+    pg.get_by_label('Estimated value',exact=True).fill('-12')
+    assert not pg.get_by_label('Estimated value',exact=True).evaluate('(el)=>el.checkValidity()')
+    print('Blocked negative deal')
     for r in H.ROUTES:
         pg.goto(H.BASE+r+('' if r=='/' else '/'),wait_until='networkidle')
         name=r.strip('/') or 'dashboard'
-        if name in ('dashboard','products','launch','contacts','orders','shipments','payments','studio','blog','calendar','competitors','meta','performance','inbox','consent','finance','payables','agents','tasks','settings','integrations','team','journey','campaigns','pipeline','links','templates','automations','expenses','social','outreach','collections','brands','occasions','showrooms'):
+        if name in ('tasks','settings','integrations','team','automations','meta','competitors','blog','orders'):
             img=pg.screenshot(clip={'x':250,'y':0,'width':950,'height':670},type='jpeg',quality=85)
             txt=base64.b64encode(img).decode()
             for i in range(0,len(txt),6000):print('SHOT_'+name+' '+txt[i:i+6000])

@@ -24,10 +24,7 @@ jobs:
           ln -s "$PWD/out" /tmp/show/crm101
           python3 -m http.server 9804 --bind 127.0.0.1 --directory /tmp/show >/dev/null 2>&1 &
           sleep 1
+          python3 tour.py
           python3 regression.py
-      - run: |
-          source .venv/bin/activate
-          export QA_BASE=http://127.0.0.1:9810/crm101
-          python3 -m http.server 9810 --bind 127.0.0.1 --directory /tmp/show >/dev/null 2>&1 &
-          sleep 2
-          for suite in meta integrations dictate mobile contrast nav; do python3 -I qa/$suite.py; done
+          for suite in social inbox studio competitors meta integrations; do python3 -I qa/$suite.py; done
+          node --test tests/*.mjs

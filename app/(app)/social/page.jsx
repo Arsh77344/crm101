@@ -144,16 +144,16 @@ function Social() {
                 </div>)}
 
               <div className="field" style={{ marginBottom: 0 }}>
-                <label>Anything it should know <span className="faint">(optional)</span></label>
-                <textarea value={brief} style={{ minHeight: 60 }}
+                <label htmlFor="plan-brief">Anything it should know <span className="faint">(optional)</span></label>
+                <textarea id="plan-brief" value={brief} style={{ minHeight: 60 }}
                   placeholder="Push the two blue pieces. Nothing about weddings this week."
                   onChange={(e) => setBrief(e.target.value)} />
                 <Dictate compact onText={(f) => setBrief((cur) => f(cur))} />
               </div>
 
               <div className="field" style={{ marginBottom: 0 }}>
-                <label>Which market</label>
-                <input value={market} placeholder="South India · Tamil Nadu · Gulf NRI · all of India"
+                <label htmlFor="market">Which market</label>
+                <input id="market" value={market} placeholder="South India · Tamil Nadu · Gulf NRI · all of India"
                   onChange={(e) => setMarket(e.target.value)} />
                 <span className="hint">
                   Changes what the occasion is called, what the garment is called, and what a buyer
@@ -163,14 +163,14 @@ function Social() {
 
               <div className="row wrap" style={{ gap: 9 }}>
                 <div className="field" style={{ marginBottom: 0, width: 130 }}>
-                  <label>Starting</label>
-                  <input type="date" value={startsOn}
+                  <label htmlFor="starts-on">Starting</label>
+                  <input id="starts-on" type="date" value={startsOn}
                     onChange={(e) => setStartsOn(e.target.value)} />
                 </div>
                 <div className="field" style={{ marginBottom: 0, width: 100 }}>
-                  <label>Days</label>
-                  <input type="number" min="3" max="14" value={days}
-                    onChange={(e) => setDays(Number(e.target.value) || 7)} />
+                  <label htmlFor="days">Days</label>
+                  <input id="days" type="number" min="3" max="14" value={days}
+                    onChange={(e) => setDays(e.target.value === '' ? '' : Number(e.target.value))} />
                 </div>
               </div>
 
@@ -181,7 +181,7 @@ function Social() {
                     onChange={(e) => setSearch(e.target.checked)} />
                   Look up what is trending
                 </label>
-                <select value={provider} style={{ width: 'auto' }}
+                <select aria-label="AI provider" value={provider} style={{ width: 'auto' }}
                   onChange={(e) => setProvider(e.target.value)}>
                   {PROVIDERS.filter(([k]) => k !== 'nvidia').map(([k]) => (
                     <option key={k} value={k}>{providerOption(k, keys)}</option>))}
