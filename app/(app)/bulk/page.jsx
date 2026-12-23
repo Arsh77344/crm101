@@ -5,7 +5,9 @@ import { uploadImage, renameImage, nameFor, altFor } from '@/lib/upload';
 import { partFromName, partOptions, partGaps, kindFor } from '@/lib/parts';
 import { Page, Badge, Empty, Loading, ErrorNote, when } from '@/components/ui';
 
-const MODES = ['Catalogue', 'Lifestyle', 'Editorial'];
+// The names on the left are the ones the shoot itself knows.
+const MODES = [['Editorial', 'Editorial, using your looks'], ['Clean', 'Studio still'], ['Fabric', 'Fabric laid out'],
+  ['Mannequin', 'Mannequin'], ['Model', 'AI model'], ['Detail', 'Close-up']];
 
 // A folder name carries the piece's name and often a number. The number is
 // read as the stock code only when it leads, because "25 green silk" is piece
@@ -70,7 +72,7 @@ export default function Bulk() {
   const pick = useRef(null);
   const [drafts, setDrafts] = useState([]);
   const [lookIds, setLookIds] = useState([]);
-  const [mode, setMode] = useState('Catalogue');
+  const [mode, setMode] = useState('Editorial');
   const [count, setCount] = useState(1);
   const [brief, setBrief] = useState('');
   const [busy, setBusy] = useState('');
@@ -176,7 +178,8 @@ export default function Bulk() {
     }));
   }
 
-  const ready = drafts.length > 0 && drafts.every((d) => d.piece.public_product_name?.trim());
+  const ready = drafts.length > 0 && drafts.every((d) => d.piece.public_product_name?.trim())
+    && (mode !== 'Editorial' || chosen.length > 0);
   const shortOfLooks = chosen.length > 0 && drafts.length > chosen.length;
 
   async function queueAll() {
@@ -209,7 +212,7 @@ export default function Bulk() {
         }
         // Round robin, so a batch of ten over six looks uses each of them
         // rather than the first one ten times.
-        const look = chosen.length ? chosen[position % chosen.length] : null;
+        const look = mode === 'Editorial' && chosen.length ? chosen[position % chosen.length] : null;
         await insertRow('launch_jobs', {
           product_id: product.product_id,
           batch_id: batch.batch_id,
@@ -269,7 +272,7 @@ export default function Bulk() {
               <div className="form-grid">
                 <label className="field">Mode
                   <select value={mode} disabled={working} onChange={(e) => setMode(e.target.value)}>
-                    {MODES.map((m) => <option key={m}>{m}</option>)}
+                    {MODES.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
                   </select></label>
                 <label className="field">Frames each
                   <input type="number" min="1" max="4" value={count} disabled={working}
@@ -279,7 +282,9 @@ export default function Bulk() {
                     onChange={(e) => setBrief(e.target.value)} /></label>
               </div>
 
-              <div className="row" style={{ gap: 6, marginTop: 12, flexWrap: 'wrap' }}>
+              {mode !== 'Editorial' && (
+                <p className="muted" style={{ marginTop: 10 }}>Looks are only used by the editorial style.</p>)}
+              {mode === 'Editorial' && <div className="row" style={{ gap: 6, marginTop: 12, flexWrap: 'wrap' }}>
                 <span className="muted" style={{ fontSize: 12, alignSelf: 'center' }}>Looks to rotate</span>
                 {looks.map((l) => (
                   <button key={l.look_id} type="button" disabled={working}
@@ -289,9 +294,9 @@ export default function Bulk() {
                     {l.look_no}. {l.name}
                   </button>
                 ))}
-              </div>
+              </div>}
 
-              {shortOfLooks && (
+              {mode === 'Editorial' && shortOfLooks && (
                 // Said plainly rather than fixed quietly. "A unique look per
                 // piece" turning into "look 1 again" is the kind of thing you
                 // only notice in the finished gallery.
@@ -301,9 +306,9 @@ export default function Bulk() {
                   if every piece has to be different.
                 </p>
               )}
-              {!looks.length && (
+              {mode === 'Editorial' && !looks.length && (
                 <p className="muted" style={{ marginTop: 10 }}>
-                  No looks are Ready, so these will be shot without one.
+                  No looks are ready. Read one in the Look library first, or choose another style.
                 </p>
               )}
             </div>

@@ -38,6 +38,7 @@ export default function Links() {
         ? `https://wa.me/${(d.number || '').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(prefill)}`
         : v.target;
       if (v.kind === 'whatsapp' && !d.number) throw new Error('Set the WhatsApp number on Settings first.');
+      if (v.kind === 'url' && !/^https?:\/\/\S+\.\S+/i.test(target || '')) throw new Error('Enter the full web address, starting with https://');
       await insertRow('links', {
         code, label: v.label, kind: v.kind, target, prefill,
         product_id: v.product_id || null, collection_id: v.collection_id || null,

@@ -205,7 +205,11 @@ export default function Crud({ cfg }) {
                       </select>
                     ) : f.options ? (
                       <select name={f.name} defaultValue={editing[f.name] ?? f.options[0]}>
-                        {f.options.map((o) => <option key={o} value={o}>{o}</option>)}
+                        {/* A value this list does not know is still shown. Left out, the box
+                            falls back to the first choice and saving overwrites the record. */}
+                        {(editing[f.name] != null && editing[f.name] !== '' && !f.options.includes(String(editing[f.name]))
+                          ? [String(editing[f.name]), ...f.options] : f.options)
+                          .map((o) => <option key={o} value={o}>{o}</option>)}
                       </select>
                     ) : (
                       <input name={f.name} type={f.type || 'text'} step={f.step}

@@ -17,12 +17,15 @@ Deployed to GitHub Pages; no server to run or pay for.
 Light and dark mode, switched from the bottom of the sidebar.
 
 ## Roles
-- **owner** — everything, including roles and settings
-- **admin** — everything day to day, plus settings and deletes
-- **sales** — create and edit records; cannot delete or change settings
+- **owner**, **admin** — everything; only they add people, change roles or delete records
+- **manager** — catalogue, sales, fulfilment, marketing, measurement, messaging; no money
+- **marketing** — changes marketing; reads catalogue and measurement
+- **fulfilment** — changes fulfilment; reads catalogue and sales
+- **finance** — changes money; reads catalogue, sales, fulfilment and measurement
+- **pending** ("no access") — sees nothing
 
-The first account created becomes the Owner. Everyone after arrives as Sales and is promoted from Team & roles.
-Roles are enforced by Postgres row level security, not only by the interface.
+There is no public sign-up. An owner or admin creates each account on Team & roles, and can
+change one person's access area by area there. Postgres row level security enforces all of it.
 
 ## Environment
     NEXT_PUBLIC_SUPABASE_URL=...
@@ -30,8 +33,8 @@ Roles are enforced by Postgres row level security, not only by the interface.
     NEXT_PUBLIC_BASE_PATH=/crm101   # only when served from a repo subpath
 
 The anon key is public by design; the database is protected by row level security.
-API keys for Wix, Instagram, WhatsApp, Razorpay, Shiprocket and the rest belong in
-the deployment environment, never in the database.
+API keys are added on the Integrations page, which stores them encrypted in Supabase Vault.
+Never put one in the code or a commit.
 
 ## Local
     npm install && npm run dev

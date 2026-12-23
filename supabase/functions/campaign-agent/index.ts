@@ -709,10 +709,14 @@ Deno.serve(async (req) => {
   const action = p.action ?? "health";
 
   // The weekly briefing runs from the database on a schedule, with nobody
-  // signed in. It is allowed only when the caller already holds the service
-  // key, which nothing in the browser ever does.
-  const bearer = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
-  const internal = action === "briefing" && bearer === service && Boolean(service);
+  // signed in. It is allowed only with the runner secret, which Postgres made
+  // and Vault holds, and which the database checks without revealing it.
+  const presented = req.headers.get("x-runner-secret") ?? "";
+  let internal = false;
+  if (action === "briefing" && presented) {
+    const { data } = await createClient(url, service).rpc("runner_secret_ok", { presented });
+    internal = data === true;
+  }
 
   if (!internal) {
     const asUser = createClient(url, anon, {

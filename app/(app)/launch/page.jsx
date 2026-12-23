@@ -12,10 +12,9 @@ import { PRODUCT_SHEET } from '@/lib/schemas';
 import { useLightbox } from '@/components/Lightbox';
 import Dictate from '@/components/Dictate';
 import { partFromName, partGaps, partOptions, kindFor } from '@/lib/parts';
+import { launchState } from '@/lib/launchState.mjs';
 
 const STEPS = ['Photos', 'The piece', 'Imagery', 'Words & price', 'Review'];
-const STAGES = ['Photos', 'Imagery', 'Copy', 'Pricing', 'Review', 'Published'];
-const STATUS = ['Queued', 'Running', 'Blocked', 'Done', 'Failed'];
 
 // What is happening right now, in order, so the wait is legible rather than a spinner.
 const STAGE = {
@@ -42,6 +41,7 @@ export default function Launch() {
   const [shots, setShots] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [publishing, setPublishing] = useState('');
   const [done, setDone] = useState(null);
   const fileRef = useRef(null);
 
@@ -77,7 +77,7 @@ export default function Launch() {
 
   const q = useQuery(async (c) => {
     const [jobs, integrations, looks, lookUse] = await Promise.all([
-      c.from('launch_jobs').select('*,products(product_id,public_product_name,internal_sku)')
+      c.from('launch_jobs').select('*,products(product_id,public_product_name,internal_sku,status,description,retail_price,cost_price)')
         .order('created_at', { ascending: false }).limit(25),
       c.from('integrations').select('provider,status'),
       c.from('looks').select('look_id,look_no,name,summary,source,use_for,status,reference_url')
@@ -336,6 +336,15 @@ export default function Launch() {
     catch (e2) { setErr(e2.message || String(e2)); }
   }
 
+  // Publishing the piece closes its launch; a trigger in the database does that,
+  // so publishing from the Products page closes it too.
+  async function publish(job) {
+    setPublishing(job.job_id); setErr('');
+    try { await updateRow('products', 'product_id', job.products.product_id, { status: 'Published' }); q.reload(); }
+    catch (e2) { setErr(e2.message || String(e2)); }
+    setPublishing('');
+  }
+
   async function finish() {
     setSaving(true); setErr('');
     try {
@@ -393,9 +402,11 @@ export default function Launch() {
       ].filter(Boolean).join(' ');
       await insertRow('launch_jobs', {
         product_id: product.product_id,
-        stage: kept.length ? 'Copy' : 'Imagery',
-        status: aiReady ? 'Queued' : 'Blocked',
-        message: aiReady ? note : `${note} Waiting on an AI key before anything can be generated.`,
+        // The wizard has done every step by now, so what is left is the
+        // owner's yes. Saved any earlier, a launch sat unfinished for ever.
+        stage: 'Review',
+        status: 'Queued',
+        message: note,
       });
       setDone(product);
       setShots([]); setMade([]); setResearch(null); setStep(0);
@@ -1055,31 +1066,29 @@ export default function Launch() {
 
           <div className="card">
             <div className="card-head"><h3>In progress</h3>
-              <span className="small faint">{(q.data?.jobs || []).filter((j) => j.status !== 'Done').length}</span></div>
+              <span className="small faint">{(q.data?.jobs || []).filter((j) => !launchState(j).done).length}</span></div>
             {q.loading ? <Loading /> : (q.data?.jobs || []).length === 0
               ? <Empty title="Nothing running" hint="Launches you start appear here." />
               : (
                 <div className="card-body stack" style={{ gap: 11 }}>
-                  {q.data.jobs.slice(0, 6).map((j) => (
+                  {q.data.jobs.slice(0, 12).map((j) => { const st = launchState(j); return (
                     <div key={j.job_id}>
                       <div className="row">
                         <Link className="link small" href={`/products?id=${j.products?.product_id}`}>
                           {j.products?.public_product_name || 'Untitled'}</Link>
-                        <span className="spacer" /><Badge>{j.status}</Badge>
+                        <span className="spacer" /><Badge>{st.label}</Badge>
                       </div>
-                      <div className="small faint">{j.stage} · {when(j.created_at)}</div>
+                      <div className="small faint">{when(j.created_at)}</div>
                       {j.message && <div className="small muted" style={{ marginTop: 2 }}>{j.message}</div>}
-                      <div className="row" style={{ gap: 5, marginTop: 5 }}>
-                        <select value={j.stage} onChange={(e) => updateRow('launch_jobs', 'job_id', j.job_id,
-                          { stage: e.target.value }).then(q.reload)}
-                          className="mini">
-                          {STAGES.map((s) => <option key={s}>{s}</option>)}</select>
-                        <select value={j.status} onChange={(e) => updateRow('launch_jobs', 'job_id', j.job_id,
-                          { status: e.target.value }).then(q.reload)}
-                          className="mini">
-                          {STATUS.map((s) => <option key={s}>{s}</option>)}</select>
-                      </div>
-                    </div>))}
+                      {st.missing && (
+                        <div className="small" style={{ marginTop: 5 }}>
+                          <Link className="link" href={`/products?id=${j.products?.product_id}`}>
+                            Add {st.missing.join(' and ')}</Link> to publish.</div>)}
+                      {st.ready && (
+                        <button className="btn btn-sm" style={{ marginTop: 6 }} disabled={publishing !== ''}
+                          onClick={() => publish(j)}>
+                          {publishing === j.job_id ? 'Publishing…' : 'Publish'}</button>)}
+                    </div>); })}
                 </div>)}
           </div>
         </div>

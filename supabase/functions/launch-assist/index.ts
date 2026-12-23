@@ -1112,8 +1112,13 @@ Deno.serve(async (req) => {
   const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const asUser = createClient(url, anon, {
     global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
-  const { data: { user } } = await asUser.auth.getUser();
-  if (!user) return json({ error: "Sign in first." }, 401);
+  // The bulk queue calls with the service key, which belongs to no user, so
+  // asking who is signed in refused every bulk launch before it began.
+  const bearer = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (!(service && bearer === service)) {
+    const { data: { user } } = await asUser.auth.getUser();
+    if (!user) return json({ error: "Sign in first." }, 401);
+  }
 
   let p: any = {};
   try { p = await req.json(); } catch { /* health */ }
@@ -1376,7 +1381,8 @@ Deno.serve(async (req) => {
       }
       if (p.job_id) {
         await admin.from("launch_jobs").update({
-          stage: "Copy", status: "Queued", last_error: failed[0] ?? null,
+          // The queue moves its own stage on, once the pictures are saved.
+          last_error: failed[0] ?? null,
           message: `${made.length} × ${editorial ? `editorial (${look.name})` : mode.toLowerCase()}`
             + ` image${made.length === 1 ? "" : "s"} generated.`,
           updated_at: new Date().toISOString(),

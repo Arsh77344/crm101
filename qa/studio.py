@@ -138,7 +138,8 @@ def run():
             rows = {"campaign_threads": state["threads"], "campaign_messages": state["messages"],
                     "profiles": [{"id": USER["id"], "email": USER["email"],
                                   "full_name": "Mohammad Arsh", "role": "owner"}],
-                    "settings": [{"setting_key": "brand_name", "setting_value": "Zarivia"}]}.get(t, [])
+                    "settings": [{"setting_key": "brand_name", "setting_value": "Zarivia"},
+                                 {"setting_key": "whatsapp_number", "setting_value": "919000000000"}]}.get(t, [])
             return route.fulfill(status=200, content_type="application/json",
                                  headers={"content-range": "0-0/0"}, body=json.dumps(rows))
 
