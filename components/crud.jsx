@@ -1,6 +1,6 @@
 'use client';
 import { recordPath } from '@/lib/reliability.mjs';
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { useQuery, insertRow, updateRow, removeRow, formValues } from '@/lib/db';
 import Sheet from './Sheet';
@@ -84,6 +84,14 @@ export default function Crud({ cfg }) {
   const found = selected || (String(extra.data?.[cfg.pk]) === id ? extra.data : null);
   const editing = !id || main.error || lookups.loading || lookups.error ? null : id === 'new' ? {} : found;
 
+  const panel = useRef(null);
+  const editingId = editing ? id : null;
+  useEffect(() => {
+    if (!editingId || !panel.current) return;
+    panel.current.focus({ preventScroll: true });
+    panel.current.scrollIntoView({ block: 'start' });
+  }, [editingId]);
+
   function go(nextId) {
     if (busy && nextId) return;
     setErr('');
@@ -104,6 +112,7 @@ export default function Crud({ cfg }) {
   }
 
   async function onDelete() {
+    if (busy || !editing || !window.confirm(`Delete this ${cfg.singular}? This cannot be undone.`)) return;
     setBusy(true); setErr('');
     try { await removeRow(cfg.table, cfg.pk, id); main.reload(); go(null); }
     catch (e2) { setErr(e2.message || String(e2)); }
@@ -142,14 +151,14 @@ export default function Crud({ cfg }) {
       <div className="toolbar">
         {cfg.search && (
           <div className="search"><span className="mag">⌕</span>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={cfg.searchHint || 'Search…'} /></div>
+            <input type="search" aria-label={`Search ${cfg.title}`} value={q} onChange={(e) => setQ(e.target.value)} placeholder={cfg.searchHint || 'Search…'} /></div>
         )}
         <span className="spacer" />
         {cfg.filter && (
           <div className="pill-row">
-            <button className={`chip ${!filterValue ? 'on' : ''}`} onClick={() => router.replace(here)}>All</button>
+            <button aria-pressed={!filterValue} className={`chip ${!filterValue ? 'on' : ''}`} onClick={() => router.replace(here)}>All</button>
             {cfg.filter.values.map((v) => (
-              <button key={v} className={`chip ${filterValue === v ? 'on' : ''}`}
+              <button key={v} aria-pressed={filterValue === v} className={`chip ${filterValue === v ? 'on' : ''}`}
                 onClick={() => router.replace(`${here}?f=${encodeURIComponent(v)}`)}>{v}</button>
             ))}
           </div>
@@ -159,7 +168,11 @@ export default function Crud({ cfg }) {
       <div className="grid" style={{ gridTemplateColumns: editing ? '1fr 360px' : '1fr' }}>
         <div className="card">
           {main.error ? null : main.loading ? <Loading /> : list.length === 0 ? (
-            <Empty title={term ? 'No matching records' : cfg.emptyTitle || 'Nothing here yet'} hint={cfg.emptyHint}>
+            <Empty title={term || filterValue ? 'No matching records' : cfg.emptyTitle || 'Nothing here yet'} hint={term || filterValue ? 'Try another search or remove the filters.' : cfg.emptyHint}>
+              {(term || filterValue) && <button className="btn" onClick={() => {
+                setQ('');
+                if (filterValue) router.replace(recordPath(here, id, ''), {scroll:false});
+              }}>Clear search and filters</button>}
               <button className="btn btn-primary" onClick={() => go('new')}>New {cfg.singular}</button>
             </Empty>
           ) : (
@@ -180,22 +193,22 @@ export default function Crud({ cfg }) {
         </div>
 
         {editing && (
-          <div key={id} className="panel">
+          <div key={id} className="panel" ref={panel} role="region" tabIndex={-1} aria-labelledby="record-heading" style={{scrollMarginTop:'var(--header-offset, 114px)'}}>
             <form className="card" onSubmit={onSubmit}>
-              <div className="card-head"><h3>{id === 'new' ? `New ${cfg.singular}` : `Edit ${cfg.singular}`}</h3>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => go(null)}>Close</button></div>
+              <div className="card-head"><h3 id="record-heading">{id === 'new' ? `New ${cfg.singular}` : `Edit ${cfg.singular}`}</h3>
+                <button type="button" disabled={busy} className="btn btn-ghost btn-sm" onClick={() => go(null)}>Close</button></div>
               <div className="card-body">
                 {grouped(cfg.fields).map((g, gi) => (
                 <fieldset className="fields" key={g.name ?? gi}>
                   {g.name && <legend>{g.name}</legend>}
                   {g.fields.map((f) => (
                   <div className="field" key={f.name}>
-                    <label>{f.label}</label>
+                    <label htmlFor={`record-${f.name}`}>{f.label}</label>
                     {f.type === 'textarea' ? (
-                      <SpokenArea name={f.name} defaultValue={editing[f.name] ?? ''}
+                      <SpokenArea id={`record-${f.name}`} required={f.required} name={f.name} defaultValue={editing[f.name] ?? ''}
                         placeholder={f.placeholder} />
                     ) : f.lookup ? (
-                      <select name={f.name} required={f.required} defaultValue={editing[f.name] ?? ''}>
+                      <select id={`record-${f.name}`} name={f.name} required={f.required} defaultValue={editing[f.name] ?? ''}>
                         <option value="">—</option>
                         {editing[f.name] != null && !(lookups.data?.[f.name] || []).some(o=>String(o[f.lookup.pk])===String(editing[f.name])) &&
                           <option value={editing[f.name]}>Current selection · {editing[f.name]}</option>}
@@ -204,11 +217,11 @@ export default function Crud({ cfg }) {
                         ))}
                       </select>
                     ) : f.options ? (
-                      <select name={f.name} defaultValue={editing[f.name] ?? f.options[0]}>
+                      <select id={`record-${f.name}`} name={f.name} defaultValue={editing[f.name] ?? f.options[0]}>
                         {f.options.map((o) => <option key={o} value={o}>{o}</option>)}
                       </select>
                     ) : (
-                      <input name={f.name} type={f.type || 'text'} step={f.step}
+                      <input id={`record-${f.name}`} name={f.name} type={f.type || 'text'} step={f.step}
                         defaultValue={f.type === 'date' ? (editing[f.name] || '').slice(0, 10) : editing[f.name] ?? ''}
                         placeholder={f.placeholder} required={f.required} />
                     )}
@@ -220,7 +233,7 @@ export default function Crud({ cfg }) {
               </div>
               <div className="card-foot row">
                 <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
-                <button type="button" className="btn btn-ghost" onClick={() => go(null)}>Cancel</button>
+                <button type="button" disabled={busy} className="btn btn-ghost" onClick={() => go(null)}>Cancel</button>
                 <span className="spacer" />
                 {id !== 'new' && manager && (
                   <button type="button" className="btn btn-danger btn-sm" onClick={onDelete} disabled={busy}>Delete</button>

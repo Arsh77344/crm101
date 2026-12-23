@@ -69,12 +69,12 @@ export default function Children({ cfg, parentId }) {
         {cfg.fields.map((f) => (
           f.lookup ? <LookupSelect key={f.name} field={f} />
           : f.options ? (
-            <select key={f.name} name={f.name} required={f.required}
+            <select key={f.name} aria-label={f.label} name={f.name} required={f.required}
               style={{ minWidth: f.width || 130, padding: '7px 10px', borderRadius: 8, border: '1px solid var(--line)' }}>
               {f.options.map((o) => <option key={o} value={o}>{o}</option>)}
             </select>
           ) : (
-            <input key={f.name} name={f.name} type={f.type || 'text'} step={f.step} placeholder={f.label}
+            <input key={f.name} aria-label={f.label} name={f.name} type={f.type || 'text'} step={f.step} placeholder={f.label}
               required={f.required} style={{ width: f.width || 120, padding: '7px 10px', borderRadius: 8, border: '1px solid var(--line)' }} />
           )))}
         <button disabled={busy} className="btn btn-sm btn-primary">Add</button>
@@ -91,7 +91,7 @@ function LookupSelect({ field }) {
   }, []);
   if (q.error) return <span role="alert">{field.label} unavailable. <button type="button" onClick={q.reload}>Retry</button><select required aria-label={field.label}><option value="">Unable to load</option></select></span>;
   return (
-    <select name={field.name} required={q.loading || field.required}
+    <select aria-label={field.label} name={field.name} required={q.loading || field.required}
       style={{ minWidth: field.width || 200, padding: '7px 10px', borderRadius: 8, border: '1px solid var(--line)' }}>
       <option value="">{field.label}…</option>
       {(q.data || []).map((o) => <option key={o[field.lookup.pk]} value={o[field.lookup.pk]}>{o[field.lookup.label]}</option>)}

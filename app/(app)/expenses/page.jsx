@@ -2,6 +2,8 @@
 import CrudPage from '@/components/CrudPage';
 import { money } from '@/components/ui';
 
+import { recentExpenses } from '@/lib/dateWindows.mjs';
+
 const CATS = ['Raw material', 'Weaving', 'Finishing', 'Packaging', 'Shipping', 'Marketing', 'Photography', 'Platform', 'Salaries', 'Other'];
 
 export default function Expenses() {
@@ -10,13 +12,12 @@ export default function Expenses() {
     select: '*,campaigns(campaign_name),suppliers(name)',
     sub: (r) => `${money(r.reduce((s, e) => s + Number(e.amount || 0), 0))} recorded across ${r.length} entries`,
     order: ['spent_on', false],
-    search: ['vendor', 'category', 'notes'],
-    searchHint: 'Search vendor, category, note…',
+    search: ['vendor', 'category', 'notes', 'suppliers.name', 'campaigns.campaign_name'],
+    searchHint: 'Search vendor, category, campaign or note…',
     filter: { col: 'category', values: CATS },
     emptyTitle: 'Nothing recorded', emptyHint: 'Log what the business spends so the profit figure means something.',
     kpis: (r) => {
-      const d30 = Date.now() - 30 * 864e5;
-      const recent = r.filter((e) => new Date(e.spent_on).getTime() >= d30);
+      const recent = recentExpenses(r);
       const byCat = {};
       r.forEach((e) => { byCat[e.category] = (byCat[e.category] || 0) + Number(e.amount || 0); });
       const top = Object.entries(byCat).sort((a, b) => b[1] - a[1])[0];

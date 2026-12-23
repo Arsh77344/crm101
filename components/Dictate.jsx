@@ -119,11 +119,11 @@ export default function Dictate({ onText, label = 'Dictate', compact = false }) 
 // For forms that read their values off the DOM at submit time rather than
 // holding them in state. Dictation writes into the node and fires the events a
 // listener would expect, so an onBlur save still runs.
-export function SpokenArea({ name, defaultValue, placeholder, style }) {
+export function SpokenArea({ id, required, name, defaultValue, placeholder, style }) {
   const box = useRef(null);
   return (
     <>
-      <textarea ref={box} name={name} defaultValue={defaultValue}
+      <textarea ref={box} id={id} required={required} name={name} defaultValue={defaultValue}
         placeholder={placeholder} style={style} />
       <Dictate compact onText={(f) => {
         const node = box.current;

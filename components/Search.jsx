@@ -65,8 +65,10 @@ export default function Search() {
   const q = term.trim();
   const pageHits = q.length < 1 ? [] : PAGES
     .filter((p) => p.label.toLowerCase().includes(q.toLowerCase())
+      || (p.href === '/meta' && ['instagram','facebook'].some(name => name.startsWith(q.toLowerCase())))
+      || p.href.slice(1).startsWith(q.toLowerCase())
       || p.group.toLowerCase().startsWith(q.toLowerCase()))
-    .slice(0, 6);
+    .slice(0, 10);
 
   useEffect(() => {
     const q = term.trim();
@@ -100,7 +102,7 @@ export default function Search() {
   // common case: open, type three letters of a page name, Enter.
   function onKeyDown(e) {
     const first = pageHits[0] || (!busy && hits[0]);
-    if (e.key === 'Enter' && first) { e.preventDefault(); goTo(first); }
+    if (e.key === 'Enter' && !e.nativeEvent.isComposing && first) { e.preventDefault(); goTo(first); }
   }
 
   const button = (

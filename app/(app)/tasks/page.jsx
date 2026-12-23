@@ -1,23 +1,30 @@
 'use client';
 import CrudPage from '@/components/CrudPage';
 
+import { taskSummary } from '@/lib/dateWindows.mjs';
+
 export default function Tasks() {
   return <CrudPage cfg={{
     table: 'tasks', pk: 'task_id', title: 'Tasks', singular: 'task',
     select: '*,profiles(full_name)',
-    sub: (r) => `${r.filter((t) => t.status !== 'Done').length} open · ${r.filter((t) => t.due_on && new Date(t.due_on) < new Date() && t.status !== 'Done').length} overdue`,
+    sub: rows => {
+      const { open, overdue } = taskSummary(rows);
+      return `${open} open · ${overdue} overdue`;
+    },
     order: ['due_on', true],
     search: ['title', 'detail'],
     searchHint: 'Search tasks…',
     filter: { col: 'status', values: ['To do', 'Doing', 'Blocked', 'Done'] },
     emptyTitle: 'Nothing on the list', emptyHint: 'Add what needs doing so nothing slips.',
-    kpis: (r) => [
-      { label: 'Open', value: r.filter((t) => t.status !== 'Done').length },
-      { label: 'Overdue', value: r.filter((t) => t.due_on && new Date(t.due_on) < new Date() && t.status !== 'Done').length },
-      { label: 'Due this week',
-        value: r.filter((t) => t.due_on && t.status !== 'Done' && new Date(t.due_on) <= new Date(Date.now() + 7 * 864e5)).length },
-      { label: 'Urgent', value: r.filter((t) => t.priority === 'Urgent' && t.status !== 'Done').length },
-    ],
+    kpis: rows => {
+      const stats = taskSummary(rows);
+      return [
+        { label: 'Open', value: stats.open },
+        { label: 'Overdue', value: stats.overdue },
+        { label: 'Due in next 7 days', value: stats.upcoming, delta: 'Including today' },
+        { label: 'Urgent', value: stats.urgent },
+      ];
+    },
     columns: [
       { key: 'title', label: 'Task' },
       { key: 'priority', label: 'Priority', fmt: 'badge' },
