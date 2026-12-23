@@ -1,0 +1,31 @@
+name: CRM workflow and screen checks
+on:
+  push:
+    branches: [check/developer-tour-23]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: python3 -m venv .venv && .venv/bin/pip install playwright && .venv/bin/python -m playwright install chromium
+      - run: NEXT_PUBLIC_BASE_PATH=/crm101 NEXT_PUBLIC_SUPABASE_URL=https://stub.supabase.co NEXT_PUBLIC_SUPABASE_ANON_KEY=stubkey npm run build
+      - run: |
+          source .venv/bin/activate
+          mkdir -p /tmp/show
+          ln -s "$PWD/out" /tmp/show/crm101
+          python3 -m http.server 9804 --bind 127.0.0.1 --directory /tmp/show >/dev/null 2>&1 &
+          sleep 1
+          python3 tour.py
+      - run: |
+          source .venv/bin/activate
+          export QA_SKIP_BUILD=1 QA_PORT=9810
+          bash qa/run.sh
