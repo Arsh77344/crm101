@@ -117,7 +117,9 @@ export default function Studio() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q.data]);
 
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); },
+  useEffect(() => { // Only the conversation scrolls. Moving the page would hide the steps.
+    const box = endRef.current?.parentElement;
+    if (box) box.scrollTop = box.scrollHeight; },
     [messages.length, busy]);
 
   async function send(said, revised, approved) {
@@ -446,7 +448,7 @@ export default function Studio() {
                   <span className="small muted">{mediaSummary(media)}</span></div>
                 <div className="card-body">
                   {stage === 'plan' || replan
-                    ? <MediaPlan rows={media} again={replan} disabled={Boolean(busy) || !ready || !threadReady}
+                    ? <MediaPlan rows={media} again={replan} writing={busy === 'thinking'} disabled={Boolean(busy) || !ready || !threadReady}
                         onApprove={(rows) => send(planApproved(rows), undefined, rows)}
                         onCancel={replan ? () => setReplan(false) : null} />
                     : <div className="stack" style={{ gap: 9 }}>

@@ -5,7 +5,7 @@ import { FORMATS, sizeOf } from '@/lib/formats.mjs';
 
 // The first thing the owner approves: where the campaign goes, in what shapes
 // and how many of each. No post is written until this is agreed.
-export default function MediaPlan({ rows, onApprove, onCancel, disabled, again }) {
+export default function MediaPlan({ rows, onApprove, onCancel, disabled, writing, again }) {
   const key = JSON.stringify(rows);
   const [list, setList] = useState(rows);
   useEffect(() => { setList(JSON.parse(key)); }, [key]);
@@ -41,9 +41,11 @@ export default function MediaPlan({ rows, onApprove, onCancel, disabled, again }
       {n > MAX_POSTS && <div className="note warn small">Keep it to {MAX_POSTS} posts or fewer, so each one gets proper attention.</div>}
       <div className="row wrap" style={{ gap: 8 }}>
         <button type="button" className="btn btn-primary btn-sm" disabled={disabled || !n || n > MAX_POSTS}
-          onClick={() => onApprove(clean)}>{again ? 'Approve and write the posts again' : 'Approve this plan and write the posts'}</button>
+          onClick={() => onApprove(clean)}
+          >{writing ? 'Writing the posts…' : again ? 'Approve and write the posts again' : 'Approve this plan and write the posts'}</button>
         {onCancel && <button type="button" className="btn btn-sm" onClick={onCancel}>Cancel</button>}
       </div>
+      {writing && <div className="small muted" role="status">This usually takes about a minute. Keep this tab open.</div>}
       {again && <div className="small faint">The posts below are replaced.</div>}
     </div>
   );

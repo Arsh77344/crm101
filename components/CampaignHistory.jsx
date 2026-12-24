@@ -60,7 +60,7 @@ function One({ c, phase, today, posts, result, onOpen, onSaved, onError }) {
         ['Waiting for review', p.waiting], ['Approved', p.ready]]} />
         : <Numbers rows={[['Revenue', o.measured ? money(o.revenue) : 'Not tracked'], ['Orders', o.measured ? o.orders : 'Not tracked'],
           ['Link clicks', result?.links ? o.clicks : 'Not tracked'], ['Spent', spent],
-          ['Earned per ₹1', o.back == null ? 'Unknown' : money(Math.round(o.back * 100) / 100)], ['Posts out', `${p.out} of ${p.total}`]]} />}
+          ['Earned per ₹1', o.back == null ? 'Unknown' : `₹${o.back.toFixed(1)}`], ['Posts out', `${p.out} of ${p.total}`]]} />}
       {phase === 'now' && p.waiting > 0 && (
         <div className="small"><Link className="link" href="/review">{s(p.waiting, 'post')} waiting for review</Link></div>)}
       {phase !== 'next' && !o.measured && (
