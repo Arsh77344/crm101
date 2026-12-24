@@ -683,6 +683,26 @@ function tweakBlock(tweak: unknown) {
     + `anywhere in the image.`;
 }
 
+// What the campaign says and looks like, sent with every image in it. The
+// garment rules still win: this only ever decides what is around the piece.
+function campaignBlock(c: any) {
+  if (!c || typeof c !== "object") return "";
+  const line = (label: string, v: unknown, max = 420) => {
+    const t = String(v ?? "").trim().slice(0, max);
+    return t ? `- ${label}: ${t}` : "";
+  };
+  const rows = [
+    line("What the campaign is about", c.idea, 240), line("Art direction for every image", c.art_direction),
+    line("Who is in the pictures and how they are styled", c.casting),
+    line("The occasion", c.occasion, 80), line("The market", c.market, 80),
+  ].filter(Boolean);
+  if (!rows.length) return "";
+  return `\n\nThis image belongs to a campaign, and every image in it must look like the same house on `
+    + `the same shoot. Follow this for the setting, the light, the casting and the mood:\n${rows.join("\n")}\n`
+    + `None of it may change the piece itself, which matches the photographs exactly. Do not write any of `
+    + `these words in the image. If this shot has no person in it, ignore the casting.`;
+}
+
 function angleFor(i: number, given: string[] | undefined, kind: Kind) {
   if (given && given[i]) return given[i];
   return kind.angles[i % kind.angles.length];
@@ -925,7 +945,30 @@ async function ask(provider: string, system: string, user: string,
 
 type Inline = { mime: string; data: string };
 
-async function oneImage(instruction: string, sources: Inline[]) {
+// The shapes a frame may be asked for: the ones Google documents for this model.
+const ASPECTS = new Set(["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"]);
+const aspectOf = (v: unknown) => ASPECTS.has(String(v)) ? String(v) : IMAGE_ASPECT;
+
+// A shape is not only a crop. A story has its top and bottom covered by the
+// app's own buttons, and a banner carries words beside the piece, so the frame
+// has to be composed for where it is going.
+function layoutBlock(aspect: unknown) {
+  const a = String(aspect ?? "");
+  if (!ASPECTS.has(a)) return "";
+  const how = a === "9:16"
+    ? `This is a full-screen phone story. Compose for a tall frame. Keep the whole subject in the `
+      + `middle: the top seventh and the bottom quarter are covered by the app's own controls and by `
+      + `words, so let only quiet background fall there.`
+    : a === "16:9" || a === "21:9"
+    ? `This is a wide banner. Compose for a wide frame. Put the piece in the right half and show it `
+      + `large. Leave the left half calm and uncluttered, plain background only, because words go there. `
+      + `Do not squash the piece to fit: if its full length will not fit, show its most distinctive part.`
+    : `Compose for this frame rather than cropping to it. Keep the piece clear of the edges, and let `
+      + `the lowest fifth stay quiet, because words may go there.`;
+  return `\n\nThe shape of this frame: ${a}. ${how} Never draw any words yourself.`;
+}
+
+async function oneImage(instruction: string, sources: Inline[], aspect = IMAGE_ASPECT) {
   const parts: any[] = [{ text: instruction }];
   sources.forEach((im) => parts.push({ inline_data: { mime_type: im.mime, data: im.data } }));
   const res = await fetch(
@@ -939,7 +982,7 @@ async function oneImage(instruction: string, sources: Inline[]) {
           // the error path below reads that back to the owner instead of a
           // bare failure.
           responseModalities: ["TEXT", "IMAGE"],
-          imageConfig: { aspectRatio: IMAGE_ASPECT, imageSize: IMAGE_SIZE },
+          imageConfig: { aspectRatio: aspect, imageSize: IMAGE_SIZE },
           temperature: IMAGE_TEMP,
         },
       }) });
@@ -1061,7 +1104,7 @@ function mergeSpend(into: Spend, from: Spend) {
 // generation and no storage, which is the difference between a wasted frame and
 // a wasted frame the owner also has to notice, delete and ask for again.
 async function shootOne(instruction: string, payload: Inline[], sources: Inline[],
-                        parts: unknown, kind: Kind, wantCheck: boolean) {
+                        parts: unknown, kind: Kind, wantCheck: boolean, aspect = IMAGE_ASPECT) {
   const limit = wantCheck ? MAX_ATTEMPTS : 1;
   const spend = noSpend();
   let kept: { img: { data: string; mime: string }; verdict: any } | null = null;
@@ -1069,7 +1112,7 @@ async function shootOne(instruction: string, payload: Inline[], sources: Inline[
     const note = kept?.verdict?.differences
       ? correctionBlock(kept.verdict.differences, attempt)
       : "";
-    const img = await oneImage(instruction + note, payload);
+    const img = await oneImage(instruction + note, payload, aspect);
     addSpend(spend, (img as any).usage, "image");
     if (!wantCheck) return { img, verdict: null, attempts: attempt, spend };
     const verdict = await checkOne(sources, img, parts, kind).catch((e) => ({
@@ -1232,6 +1275,8 @@ Deno.serve(async (req) => {
       const scene = setBlock(setLine, mode, p.cutout_on_white !== false, matchLook);
 
       const count = Math.max(1, Math.min(4, Number(p.count) || 1));
+      const aspect = aspectOf(p.aspect);
+      const layout = campaignBlock(p.campaign) + layoutBlock(p.aspect);
       // As many of the owner's own photographs as the budget allows. The more
       // of the real piece the model can see, the less of it it has to invent.
       const sources: Inline[] = [];
@@ -1291,10 +1336,10 @@ Deno.serve(async (req) => {
             const instruction = editorialInstruction(look, angle, p.piece,
                                                      (i === 0 && !anchor) || !firstShot,
                                                      p.tweak,
-                                                     p.parts, sources.length, kind);
+                                                     p.parts, sources.length, kind) + layout;
             const withPrev = firstShot ? [...sources, firstShot] : sources;
             const { img, verdict, attempts, spend } = await shootOne(
-              instruction, withPrev, sources, p.parts, kind, wantCheck);
+              instruction, withPrev, sources, p.parts, kind, wantCheck, aspect);
             mergeSpend(runSpend, spend);
             if (!firstShot) firstShot = { mime: img.mime, data: img.data };
             made.push(await store(admin, folder, "editorial", i, img,
@@ -1334,9 +1379,9 @@ Deno.serve(async (req) => {
                         + `with the cloth and nothing branded.`)
                   : `\n\nCamera: ${angleFor(i, p.angles, kind)}`)
               + `\n\nWhat the piece is:\n`
-              + (describe(p.piece ?? {}, "") || "Not described.") + tweakBlock(p.tweak),
+              + (describe(p.piece ?? {}, "") || "Not described.") + tweakBlock(p.tweak) + layout,
               anchor ? [...sources, anchor] : sources,
-              sources, p.parts, kind, wantCheck)));
+              sources, p.parts, kind, wantCheck, aspect)));
         for (let i = 0; i < results.length; i++) {
           const r = results[i];
           if (r.status === "rejected") {

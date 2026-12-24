@@ -8,6 +8,11 @@ import CampaignPlanner from '@/components/CampaignPlanner';
 import { brief, conflicts } from '@/lib/campaignPlan.mjs';
 import Dictate from '@/components/Dictate';
 import { executeCampaign } from '@/lib/execute';
+import { SizePicker, ShotList } from '@/components/PostReview';
+import MediaPlan, { Steps } from '@/components/MediaPlan';
+import { cleanMedia, kindName, mediaFromPosts, mediaGaps, mediaSummary, planApproved, stageOf } from '@/lib/mediaPlan.mjs';
+import { campaignGaps } from '@/lib/postReview.mjs';
+import { FORMATS, FORMAT_KEYS, countImages, formatOf, formatsOf } from '@/lib/formats.mjs';
 import { loadOccasions, runUp, spanLabel, worthMentioning } from '@/lib/occasions';
 
 import { campaignAgent as agent } from '@/lib/assist';
@@ -17,6 +22,12 @@ const MODES = [
   ['Quick', 'Quick draft', 'Takes what you said, assumes the rest, shows a whole campaign now.'],
   ['Interview', 'Take the brief', 'Asks you one thing at a time, then drafts once it has the picture.'],
 ];
+
+// What the owner agreed to when they approved the plan. Writing the posts may
+// not quietly change any of it.
+const AGREED = ['campaign_name', 'objective', 'audience_note', 'channel', 'start_date', 'end_date', 'budget',
+  'offer', 'brief', 'spine', 'key_line', 'occasion', 'channel_plan', 'art_direction', 'casting', 'look_id',
+  'pieces', 'test', 'ad_plan', 'six_cs'];
 
 export default function Studio() {
   const [resetPlan, setResetPlan] = useState(0);
@@ -32,8 +43,12 @@ export default function Studio() {
   const [err, setErr] = useState('');
   const [step, setStep] = useState('');
   const [ran, setRan] = useState(null);
-  const [perPost, setPerPost] = useState(2);
+  // The sizes the owner changed, by post. Kept apart from the draft, which
+  // belongs to the agent and is replaced whenever it answers.
+  const [sizes, setSizes] = useState({});
   const [keys, setKeys] = useState(null);
+  const [replan, setReplan] = useState(false);
+  const [withImages, setWithImages] = useState(true);
 
   // What is coming up, shown beside the brief box. The agent reads the same
   // calendar from the database, so what the owner sees here is what it sees.
@@ -51,7 +66,9 @@ export default function Studio() {
     const { data, error } = await c.from('campaign_threads').select('*')
       .order('updated_at', { ascending: false }).limit(30);
     if (error) throw error;
-    return { threads: data || [] };
+    const items = await c.from('products').select('product_id,public_product_name,status,availability');
+    if (items.error) throw items.error;
+    return { threads: data || [], products: items.data || [] };
   }, []);
 
   const threads = q.data?.threads || [];
@@ -70,21 +87,40 @@ export default function Studio() {
   function selectThread(t) {
     if (busy) return;
     setSel(t?.thread_id || null); setMarket(t?.market || ''); setMode(t?.mode || 'Quick');
-    setRan(null); setErr(''); setDraft('');
+    setRan(null); setErr(''); setDraft(''); setSizes({});
     // The planning form belongs to the thread, so moving between threads has
     // to clear it as well, or the previous campaign's plan sits on the new one.
     setResetPlan((n) => n + 1);
   }
   const proposal = thread?.proposal || null;
+  const stage = stageOf(thread);
+  const posts = (proposal?.posts || []).map((x, i) => (sizes[i] ? { ...x, formats: sizes[i] } : x));
+  const planned = countImages(posts);
   const plan = thread?.brief?.planner;
-  const issues = conflicts(plan, proposal);
+  // Drafts made before there was a plan step have posts and no plan.
+  const media = cleanMedia(proposal?.media_plan?.length ? proposal.media_plan : mediaFromPosts(proposal?.posts));
+  const gaps = stage === 'posts' ? campaignGaps(proposal, q.data?.products) : { stop: [], fix: [] };
+  if (stage === 'posts') gaps.fix.push(...mediaGaps(media, proposal.posts));
+  const issues = [...conflicts(plan, proposal), ...(thread?.status === 'Approved' ? [] : gaps.stop)];
   // A thread carries its own market once set; the box follows it.
   const marketOf = thread?.market ?? '';
+
+  // Another page can open a draft, or start one with a few words filled in. It
+  // is never sent from here: the owner reads it first.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || !q.data) return;
+    opened.current = true;
+    const at = new URLSearchParams(window.location.search);
+    const t = threads.find((x) => x.thread_id === at.get('thread'));
+    if (t) selectThread(t); else if (at.get('say')) setDraft(at.get('say').slice(0, 1500));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q.data]);
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); },
     [messages.length, busy]);
 
-  async function send(said, revised) {
+  async function send(said, revised, approved) {
     const notes = String(said ?? draft).trim();
     const active = revised || plan;
     const text = [revised && brief(revised), notes].filter(Boolean).join('\n\n');
@@ -115,7 +151,17 @@ export default function Studio() {
         history[history.length - 1].body = brief(active) + '\nKeep this plan fixed. Latest request: ' + notes;
       }
       const out = await agent({ action: 'reply', provider, mode, search,
-                               thread_id: id, market: market || marketOf, messages: history });
+                               thread_id: id, market: market || marketOf, messages: history,
+                               // Without the draft itself it can only guess at what it is keeping.
+                               draft: revised ? null : proposal, media: approved || null,
+                               stage: approved || (stage === 'posts' && !revised) ? 'posts' : 'plan' });
+      if (approved) {
+        if (!out.proposal?.posts?.length) throw new Error('No posts came back. Your plan is unchanged; approve it again.');
+        for (const k of AGREED) if (proposal[k] !== undefined) out.proposal[k] = proposal[k];
+        out.proposal.media_plan = approved;
+        if (!out.options?.length) out.options = proposal.options || [];
+      }
+      if (out.proposal) { setSizes({}); setReplan(false); }
       await insertRow('campaign_messages', {
         thread_id: id, role: 'agent', body: [out.say, out.ask].filter(Boolean).join('\n\n'),
         proposal: out.proposal || null, model: out.model,
@@ -138,7 +184,7 @@ export default function Studio() {
   async function approve() {
     // All of it: do not approve while something is running, do not approve
     // twice, and do not approve a proposal that contradicts the plan.
-    if (busy || !proposal || !thread || thread.status === 'Approved' || issues.length) return;
+    if (busy || !proposal || !thread || stage !== 'posts' || issues.length) return;
     setBusy('approve'); setErr('');
     try {
       const start = proposal.start_date || localDate();
@@ -153,22 +199,28 @@ export default function Studio() {
         start_date: start, end_date: proposal.end_date || null,
         brief: plan ? [proposal.brief, "KPI targets: " + plan.kpis].filter(Boolean).join("\n") : proposal.brief || null, offer: proposal.offer || null,
         thread_id: thread.thread_id, art_direction: proposal.art_direction || null,
+        key_line: proposal.key_line || null, spine: proposal.spine || null, casting: proposal.casting || null,
+        market: thread.market || null, occasion_name: proposal.occasion?.name || null, look_id: proposal.look_id || null,
         audience_note: proposal.audience_note || null, ad_plan: proposal.ad_plan || null,
+        media_plan: media, test_plan: proposal.test || null,
       });
-      const posts = (proposal.posts || []).map((x) => {
+      const rows = posts.map((x) => {
         const day = new Date(start);
         day.setUTCDate(day.getUTCDate() + Number(x.day_offset || 0));
         return {
           campaign_id: campaign.campaign_id, channel: x.channel || 'Instagram',
           title: x.title || '', body: x.body || '', hashtags: x.hashtags || '',
-          scheduled_for: day.toISOString().slice(0, 10), status: 'Idea',
+          scheduled_for: day.toISOString().slice(0, 10), status: 'In review',
           product_id: x.product_id || null, art_direction: x.art_direction || null,
           cta: x.cta || null, placement: x.placement || null,
+          format: formatsOf(x).length ? formatOf(x) : null, formats: formatsOf(x), slides: x.slides || null,
+          script: x.script || null, phase: x.phase || null,
+          headline: x.headline || null, shot: x.shot || null,
         };
       });
       let saved = [];
-      if (posts.length) {
-        const { data, error } = await sb().from('campaign_posts').insert(posts).select();
+      if (rows.length) {
+        const { data, error } = await sb().from('campaign_posts').insert(rows).select();
         if (error) throw error;
         saved = data || [];
       }
@@ -180,10 +232,10 @@ export default function Studio() {
       setBusy('executing');
       const withIds = {
         ...proposal,
-        posts: (proposal.posts || []).map((x, i) => ({ ...x, post_id: saved[i]?.post_id || null })),
+        posts: posts.map((x, i) => ({ ...x, post_id: saved[i]?.post_id || null })),
       };
       const result = await executeCampaign({
-        proposal: withIds, campaign, thread, perPost, onStep: setStep,
+        proposal: withIds, campaign, thread, makeImages: withImages, onStep: setStep,
       });
       setRan(result); setStep('');
     } catch (e) { setErr(e.message || String(e)); }
@@ -191,14 +243,13 @@ export default function Studio() {
   }
 
   const ready = keys && hasKey(keys, provider);
-  const pieces = new Set((proposal?.posts || []).map((x) => x.product_id).filter(Boolean)).size;
 
   return (
     <Page title="Campaign studio"
-      sub="Design a campaign in conversation. Nothing is scheduled until you approve it."
+      sub="It suggests the platforms, formats and posts. You approve each step before the next one starts."
       actions={<>
         <button className="btn btn-sm" disabled={Boolean(busy)} onClick={() => selectThread(null)}>New campaign</button>
-        <Link className="btn btn-sm" href="/campaigns">All campaigns</Link>
+        <Link className="btn btn-sm" href="/campaigns">Campaign history</Link>
       </>}>
       <ErrorNote error={q.error || m.error || occ.error || err} />
 
@@ -209,6 +260,7 @@ export default function Studio() {
           true to work from.
         </div>)}
 
+      <Steps stage={stage} />
       <div className="grid studio-grid">
         <div className="card campaign-rail">
           <div className="card-head"><h3>Campaigns</h3></div>
@@ -390,6 +442,26 @@ export default function Studio() {
                 </div>)}
 
               <div className="card">
+                <div className="card-head"><h3>Platforms and formats</h3>
+                  <span className="small muted">{mediaSummary(media)}</span></div>
+                <div className="card-body">
+                  {stage === 'plan' || replan
+                    ? <MediaPlan rows={media} again={replan} disabled={Boolean(busy) || !ready || !threadReady}
+                        onApprove={(rows) => send(planApproved(rows), undefined, rows)}
+                        onCancel={replan ? () => setReplan(false) : null} />
+                    : <div className="stack" style={{ gap: 9 }}>
+                        {media.map((r) => (
+                          <div key={r.channel + r.format} className="small">
+                            <strong>{r.count} × {kindName(r.format)}</strong> on {r.channel}
+                            {r.why && <div className="muted">{r.why}</div>}</div>))}
+                        {stage === 'posts' && (
+                          <div><button className="btn btn-sm" disabled={Boolean(busy)} onClick={() => setReplan(true)}>
+                            Change platforms and formats</button></div>)}
+                      </div>}
+                </div>
+              </div>
+
+              <div className="card">
                 <div className="card-head"><h3>The campaign</h3>
                   <Badge>{thread?.status}</Badge></div>
                 <div className="card-body stack" style={{ gap: 9 }}>
@@ -449,30 +521,56 @@ export default function Studio() {
                       {proposal.pieces.filter((x) => x.imagery !== 'ready').length} of{' '}
                       {proposal.pieces.length} still need a shoot
                     </div>)}
-                  {thread?.status !== 'Approved' && (
+                  {proposal.test && (
+                    <div className="small"><strong>What it tests:</strong> {proposal.test}</div>)}
+                  {proposal.key_line && (
+                    <div className="small"><strong>Key line on every platform:</strong> {proposal.key_line}</div>)}
+                  {thread?.status !== 'Approved' && gaps.fix.length > 0 && (
+                    <div className="note warn small" data-gaps>
+                      <strong>Worth fixing first.</strong>
+                      <ul>{gaps.fix.map((g) => <li key={g}>{g}</li>)}</ul>
+                      <button className="btn btn-sm" disabled={Boolean(busy)}
+                        onClick={() => send('Fix these and keep everything else the same: ' + gaps.fix.join(' '))}>
+                        Ask it to fix these</button>
+                    </div>)}
+                  {stage === 'posts' && (
                     <>
                       <div className="field" style={{ marginBottom: 0 }}>
-                        <label>Creatives per post</label>
-                        <select value={perPost} style={{ width: 90 }}
-                          onChange={(e) => setPerPost(Number(e.target.value))}>
-                          {[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
-                        </select>
+                        <label>Sizes for every post</label>
+                        <div className="pill-row" role="group" aria-label="Sizes for every post">
+                          {FORMAT_KEYS.map((k) => {
+                            const all = posts.length > 0 && posts.every((x) => formatsOf(x).includes(k));
+                            return (
+                              <button key={k} type="button" className={`chip ${all ? 'on' : ''}`} aria-pressed={all}
+                                disabled={Boolean(busy)} title={FORMATS[k].use}
+                                onClick={() => setSizes(Object.fromEntries(posts.map((x, i) => {
+                                  const has = formatsOf(x).filter((f) => f !== k);
+                                  return [i, all ? has : [...has, k]];
+                                })))}>{FORMATS[k].label}</button>);
+                          })}
+                        </div>
                         <span className="hint">
-                          {pieces === 0
-                            ? 'No post names a piece from the catalogue, so none can be generated.'
-                            : `${perPost * pieces} image${perPost * pieces === 1 ? '' : 's'} across `
-                              + `${pieces} piece${pieces === 1 ? '' : 's'}. This is the part that costs.`}
+                          {!posts.some((x) => x.product_id)
+                            ? 'No post names a piece from the catalogue, so none can be made.'
+                            : `${planned.images} image${planned.images === 1 ? '' : 's'} in ${planned.shapes} `
+                              + `size${planned.shapes === 1 ? '' : 's'}. This is the part that costs. `
+                              + 'Change one post’s sizes under Posts.'}
                         </span>
                       </div>
+                      {planned.images > 0 && (
+                        <label className="row small" style={{ gap: 7 }}>
+                          <input type="checkbox" checked={withImages} style={{ width: 'auto' }}
+                            onChange={(e) => setWithImages(e.target.checked)} />
+                          Make the images now. Untick to make them later, post by post.</label>)}
                       <button className="btn btn-primary btn-sm" onClick={approve}
                         disabled={Boolean(busy) || issues.length > 0}>
                         {busy === 'approve' ? 'Saving…' : busy === 'executing' ? 'Building it…'
-                          : 'Approve and build it'}
+                          : withImages && planned.images ? 'Approve the posts and make the images' : 'Approve the posts'}
                       </button>
                       <div className="small faint">
                         Writes the campaign and {(proposal.posts || []).length} posts, groups the
-                        pieces into a collection, makes the tracked links, raises the tasks and
-                        generates the creatives. It stops at Meta.
+                        pieces into a collection, makes the tracked links and raises the tasks.
+                        Every post then waits in Post review. It stops at Meta.
                       </div>
                     </>)}
                   {busy === 'executing' && step && (
@@ -484,29 +582,42 @@ export default function Studio() {
                         {ran.done.map((d) => <li key={d}>{d}</li>)}
                         {ran.trouble.map((t) => <li key={t}><strong>{t}</strong></li>)}
                       </ul>
-                      Nothing was sent to Meta or posted anywhere.
+                      Nothing was sent to Meta or posted anywhere.{' '}
+                      {thread?.campaign_id && <Link className="link" href={`/campaigns?id=${thread.campaign_id}`}>
+                        See the posts and images</Link>}
                     </div>)}
                 </div>
               </div>
 
-              <div className="card">
+              {posts.length > 0 && <div className="card">
                 <div className="card-head"><h3>Posts</h3>
                   <span className="small faint">{(proposal.posts || []).length}</span></div>
                 <div className="card-body stack" style={{ gap: 10 }}>
-                  {(proposal.posts || []).map((x, i) => (
+                  {posts.map((x, i) => (
                     <div key={i} style={{ borderLeft: '2px solid var(--line)', paddingLeft: 9 }}>
                       <div className="row" style={{ gap: 5 }}>
                         <span className="badge b-accent">Day {x.day_offset}</span>
+                        {x.phase && <span className="badge">{x.phase}</span>}
                         <span className="small faint">{x.channel} · {x.placement}</span>
                       </div>
                       <div className="small" style={{ fontWeight: 600, marginTop: 3 }}>{x.title}</div>
                       <div className="small muted" style={{ marginTop: 2 }}>{x.body}</div>
                       {x.art_direction && <div className="small faint" style={{ marginTop: 3 }}>
                         Shot: {x.art_direction}</div>}
-                      {x.cta && <div className="small faint">CTA: {x.cta}</div>}
+                      {x.cta && <div className="small faint">Next step: {x.cta}</div>}
+                      {formatsOf(x).includes('reel') && <div style={{ marginTop: 6 }}><ShotList script={x.script} /></div>}
+                      {formatsOf(x).includes('carousel') && (x.slides || []).length > 0 && (
+                        <ol className="small muted" style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+                          {x.slides.map((sl, j) => (
+                            <li key={j}>{[sl.headline, sl.line].filter(Boolean).join('. ') || 'Picture only'}</li>))}
+                        </ol>)}
+                      {thread?.status !== 'Approved' && x.product_id && (
+                        <div style={{ marginTop: 7 }}>
+                          <SizePicker post={x} disabled={Boolean(busy)}
+                            onChange={(f) => setSizes((s) => ({ ...s, [i]: f }))} /></div>)}
                     </div>))}
                 </div>
-              </div>
+              </div>}
 
               {proposal.ad_plan && (
                 <div className="card">

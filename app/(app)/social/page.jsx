@@ -93,7 +93,7 @@ function Social() {
           hashtags: x.hashtags || null, hashtag_note: x.hashtag_note || null,
           cta: x.cta || null, art_direction: x.art_direction || null,
           product_id: x.product_id || null,
-          scheduled_for: d.toISOString(), status: 'Idea',
+          scheduled_for: d.toISOString(), status: 'In review',
         };
       });
       if (posts.length && !alreadySaved) {

@@ -241,8 +241,8 @@ def run(searched=True):
                     bad.append("a post was written without its plan")
                 if row.get("campaign_id") is not None:
                     bad.append("an always-on post was written against a campaign")
-                if row.get("status") != "Idea":
-                    bad.append(f"a post was saved as {row.get('status')!r}, expected Idea")
+                if row.get("status") != "In review":
+                    bad.append(f"a post was saved as {row.get('status')!r}, expected In review")
             days = sorted({row["scheduled_for"][:10] for row in state["posts"]})
             if len(days) != 2:
                 bad.append(f"the posts landed on {days}, expected two different days")

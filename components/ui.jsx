@@ -22,7 +22,7 @@ const TONE = {
   OptedIn: 'b-green', Allowed: 'b-green', Approved: 'b-green', Done: 'b-green',
   Customer: 'b-green', Paid: 'b-green', Settled: 'b-green', Active: 'b-green', Received: 'b-green',
   Review: 'b-amber', Processing: 'b-amber', Negotiation: 'b-amber', Scheduled: 'b-amber', Doing: 'b-amber',
-  'Pending Payment': 'b-amber', Blocked: 'b-amber', 'Link sent': 'b-amber',
+  'Pending Payment': 'b-amber', 'In review': 'b-amber', 'Changes asked': 'b-red', Blocked: 'b-amber', 'Link sent': 'b-amber',
   'In transit': 'b-amber', 'Out for delivery': 'b-amber', 'On loom': 'b-amber', Finishing: 'b-amber', Exchange: 'b-amber',
   Draft: '', Idea: '', Unknown: '', 'To do': '', 'Not booked': '', Pending: '', Normal: '', Low: '',
   Lead: 'b-blue', Qualified: 'b-blue', Proposal: 'b-blue', Opportunity: 'b-blue',

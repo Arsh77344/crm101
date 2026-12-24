@@ -331,6 +331,37 @@ option{background:var(--panel);color:var(--ink)}
 .shot button{position:absolute;top:4px;right:4px;background:#000000b3;color:#fff;border:0;
   border-radius:4px;width:20px;height:20px;cursor:pointer;font-size:12px;line-height:1}
 
+.creative{width:100%;height:100%;display:block}
+.creatives{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;align-items:start}
+.creatives.across{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+
+.post-review{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px;align-items:start}
+.post-review+.post-review{border-top:1px solid var(--line);padding-top:26px}
+.facts{display:grid;gap:5px;font-size:12.5px;margin:0}
+.facts>div{display:grid;grid-template-columns:74px minmax(0,1fr);gap:10px}
+.facts dt{color:var(--ink-3)}
+.facts dd{margin:0;overflow-wrap:anywhere}
+/* By its own width, not the screen's: beside a campaign's settings it has far
+   less room than on the review page. */
+[data-post-review]{container-type:inline-size}
+@container (max-width:760px){.post-review{grid-template-columns:minmax(0,1fr)}}
+
+.media-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.2fr) 62px auto;gap:8px;align-items:center}
+.media-row>div{grid-column:1/-1}
+.media-row select,.media-row input{width:100%;min-width:0;padding:7px 9px;border:1px solid var(--line);
+  border-radius:var(--r-sm);background:var(--panel);color:var(--ink)}
+.camp-steps{display:flex;flex-wrap:wrap;gap:8px 20px;margin:0 0 14px;padding:0;list-style:none;font-size:12.5px;color:var(--ink-3)}
+.camp-steps li{display:flex;align-items:center;gap:7px}
+.camp-steps li>span{display:grid;place-items:center;width:20px;height:20px;border-radius:99px;border:1px solid var(--line);font-size:11px}
+.camp-steps li.on{color:var(--ink);font-weight:600}
+.camp-steps li.on>span{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.camp{padding:18px 0;display:grid;gap:12px}
+.camp+.camp{border-top:1px solid var(--line)}
+.camp-nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px;margin:0}
+.camp-nums dt{font-size:12px;color:var(--ink-3)}
+.camp-nums dd{margin:2px 0 0;font-weight:600;font-variant-numeric:tabular-nums}
+@media (max-width:560px){.media-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+
 /* ============ auth ============ */
 .auth{min-height:100vh;display:grid;place-items:center;background:var(--bg);padding:20px}
 .auth-card{width:min(380px,100%);background:var(--panel);border:1px solid var(--line);

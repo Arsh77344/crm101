@@ -14,7 +14,7 @@ A = {
  ("marketing_permissions","channel"): "Email WhatsApp SMS Phone Other",
  ("marketing_permissions","status"): "Unknown Allowed OptedIn OptedOut Suppressed DoNotContact",
  ("showrooms","pricing_mode"): "Retail Wholesale Hidden", ("campaigns","status"): "Draft Scheduled Running Paused Completed Archived",
- ("campaign_posts","status"): "Idea Draft Approved Scheduled Published",
+ ("campaign_posts","status"): "Idea|Draft|In review|Changes asked|Approved|Scheduled|Published",
  ("launch_jobs","stage"): "Photos Imagery Copy Pricing Review Published", ("launch_jobs","status"): "Queued Running Blocked Done Failed",
  ("suppliers","kind"): "Weaver Dyer Finisher Packaging Photographer Other", ("suppliers","status"): "Active Paused Ended",
  ("supplier_orders","status"): "Commissioned|On loom|Finishing|Received|Cancelled",

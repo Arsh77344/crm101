@@ -98,7 +98,7 @@ with sync_playwright() as pw:
         try:
             pg.goto("%s%s/" % (H.BASE, route), wait_until="networkidle", timeout=25000)
             pg.wait_for_timeout(1200)
-            row = pg.query_selector("table.table tbody tr button")
+            row = pg.query_selector("table.table tbody tr button, [data-history] article button:text-is('Open')")
             if row is None:
                 probs.append((route + " (click)", "NOROW", "no Open button to click")); continue
             row.click()

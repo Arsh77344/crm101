@@ -21,6 +21,8 @@ PROPOSAL = {
   "budget": 15000, "offer": "Free blouse stitching",
   "brief": "Clear three pieces of blue stock before the December dates.",
   "art_direction": "Low evening light, warm stone.", "look_id": None,
+  "key_line": "The forest on her border", "casting": "A bride's sister, hair in a low knot.",
+  "pieces": [{"product_id": "P1", "why": "x", "imagery": "ready"}],
   "spine": "The shikargah hunt scene has been woven in Banaras for four hundred years.",
   "occasion": {"occasion_id": "wedding-season-winter", "name": "Wedding season, winter",
                "why": "The December dates are when a trousseau is actually bought."},
@@ -52,8 +54,15 @@ PROPOSAL = {
      "art_direction": "Macro of the border."},
     {"channel": "Instagram", "placement": "Reel", "title": "Draping it",
      "body": "Three ways to wear it.", "hashtags": "#saree", "cta": "Shop",
-     "day_offset": 3, "product_id": "P1", "art_direction": "Hands at work."},
+     "day_offset": 3, "product_id": "P1", "art_direction": "Hands at work.", "format": "carousel",
+     "headline": "Three ways to drape", "slides": [
+       {"headline": "Three ways to drape", "line": "", "shot": "Model", "art_direction": "Full length."},
+       {"headline": "", "line": "", "shot": "Detail", "art_direction": "The border."},
+       {"headline": "The forest on her border", "line": "Shop", "shot": "Fabric", "art_direction": "Folded."}]},
   ],
+  "test": "Detail against worn, judged on cost per chat.",
+  "media_plan": [{"channel": "Instagram", "format": "feed", "count": 1, "why": "First look."},
+                 {"channel": "Instagram", "format": "carousel", "count": 1, "why": "Teach the drape."}],
   "ad_plan": {"daily_budget": 1000, "measurement": "Watch cost per add-to-cart under 400.",
     "ad_sets": [{"name": "Wedding shoppers — metros", "platforms": "Instagram, Facebook",
       "placements": "Feed, Reels", "audience": "Engaged women", "age": "25-40",
@@ -61,6 +70,17 @@ PROPOSAL = {
       "primary_text": "Handwoven in Banaras.", "headline": "Midnight Blue Shikargah",
       "description": "", "cta_button": "Shop now"}]},
 }
+
+REEL = {"channel": "Instagram", "placement": "Reel", "title": "The border moves", "body": "Watch the zari.",
+        "hashtags": "", "cta": "Message us", "day_offset": 5, "product_id": None, "art_direction": "Slow.",
+        "format": "reel", "headline": "Watch it move", "phase": "Sustain",
+        "script": {"sound": "Loom", "scenes": [{"seconds": 3, "shot": "Pallu falling", "on_screen": "Look", "voice": ""}]}}
+
+def answer(body):
+    """The plan comes alone; the posts come once it is approved, and try to change what was agreed."""
+    if body.get("stage") != "posts": return {**PROPOSAL, "posts": []}
+    reels = sum(r["count"] for r in body.get("media") or [] if r["format"] == "reel")
+    return {**PROPOSAL, "budget": 99999, "posts": PROPOSAL["posts"] + [REEL] * reels}
 
 def run():
     bad = []
@@ -85,7 +105,7 @@ def run():
                     {"url": "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
                      "path": f"generated/c{i}.png", "bytes": 10, "shot_angle": "front",
                      "check": {"match": True, "confidence": "high", "differences": []}}
-                    for i in range(2)], "failed": []}))
+                    for i in range(1)], "failed": []}))
             if "/functions/v1/campaign-agent" in u:
                 body = json.loads(req.post_data or "{}")
                 if body.get("action") == "health":
@@ -97,7 +117,8 @@ def run():
                 state["sent"].append(body)
                 return route.fulfill(status=200, content_type="application/json", body=json.dumps(
                   {"ok": True, "model": "gemini", "say": "Three pieces, two weeks, tight targeting.",
-                   "ask": None, "ready": True, "proposal": PROPOSAL,
+                   "ask": None, "ready": True,
+                   "proposal": answer(body),
                    "options": [
                      {"name": "The hunting forest", "spine": "Read the shikargah as a scene.",
                       "why": "Nobody explains what is woven into it.",
@@ -125,12 +146,19 @@ def run():
                     if t == "tasks": state["tasks"].append(r)
                     if t == "campaign_assets": state["assets"].append(r)
                     out.append(r)
-                return route.fulfill(status=201, content_type="application/json", body=json.dumps(out))
+                one = "pgrst.object" in (req.headers.get("accept") or "")
+                return route.fulfill(status=201, content_type="application/json", body=json.dumps(out[0] if one else out))
             if method == "PATCH":
                 patch = json.loads(req.post_data or "{}")
                 for r in state["threads"]: r.update(patch)
                 return route.fulfill(status=200, content_type="application/json",
                                      body=json.dumps(state["threads"]))
+            if t == "products":
+                one = {"product_id": "P1", "public_product_name": "Blue Katan", "category": "Banarasi Saree",
+                       "status": state.get("sale", "Published"), "availability": "In stock"}
+                single = "pgrst.object" in (req.headers.get("accept") or "")
+                return route.fulfill(status=200, content_type="application/json",
+                                     body=json.dumps(one if single else [one]))
             if t == "product_images":
                 return route.fulfill(status=200, content_type="application/json",
                   headers={"content-range": "0-0/0"}, body=json.dumps(
@@ -259,20 +287,52 @@ def run():
         if "Draft only" not in after:
             bad.append("the Meta card is not marked draft only")
 
+        # 3b. the plan is approved before any post exists, and what was agreed holds
+        if "Approve the posts" in after or "Shikargah weave" in after:
+            bad.append("posts are offered before the plan was approved")
+        if "2 posts on 1 platform" not in after:
+            bad.append("the plan does not say how many posts on how many platforms")
+        if state["sent"][-1].get("stage") != "plan":
+            bad.append("the first answer was not asked for as a plan")
+        if os.environ.get("SHOT"): pg.screenshot(path=os.environ["SHOT"].replace(".png", "-plan.png"), full_page=True)
+        pg.get_by_role("button", name="Add a format").click()
+        pg.get_by_label("Format", exact=True).last.select_option("reel")
+        pg.get_by_role("button", name="Approve this plan").click()
+        pg.wait_for_timeout(2000)
+        got = state["sent"][-1]
+        if got.get("stage") != "posts" or [r["format"] for r in got.get("media") or []] != ["feed", "carousel", "reel"]:
+            bad.append(f"approving the plan asked for {got.get('stage')}, {got.get('media')}")
+        if not (got.get("draft") or {}).get("spine"):
+            bad.append("the agent was not shown the draft it has to keep")
+        if state["threads"][0]["proposal"]["budget"] != PROPOSAL["budget"]:
+            bad.append("writing the posts changed the budget the owner had agreed")
+        after = pg.inner_text("body")
+        if "Pallu falling" not in after:
+            bad.append("the reel's shot list is not shown")
+        if os.environ.get("SHOT"): pg.screenshot(path=os.environ["SHOT"], full_page=True)
+
         # 4. nothing reached the calendar before approval
         if state["campaigns"] or state["posts"]:
             bad.append("a campaign was written before anyone approved it")
 
         # 5. approving writes the campaign and its posts, once
-        pg.get_by_role("button", name=re.compile("Approve and build")).click()
+        if "4 images in 2 sizes" not in after:
+            bad.append("the number of images and sizes is not shown before approval")
+        pg.get_by_role("group", name="Sizes for The Shikargah weave").get_by_role("button", name="Story").click()
+        if "5 images in 3 sizes" not in pg.inner_text("body"):
+            bad.append("adding a size did not change the count")
+        for gap in ("In the plan but given no post: WhatsApp",):
+            if gap not in after:
+                bad.append(f"the studio does not say {gap!r}")
+        pg.get_by_role("button", name="Approve the posts and make the images").click()
         pg.wait_for_timeout(6000)
         if len(state["campaigns"]) != 1:
             bad.append(f"approval wrote {len(state['campaigns'])} campaigns, expected 1")
-        if len(state["posts"]) != 2:
-            bad.append(f"approval wrote {len(state['posts'])} posts, expected 2")
+        if len(state["posts"]) != 3:
+            bad.append(f"approval wrote {len(state['posts'])} posts, expected 3")
         else:
             days = sorted(p["scheduled_for"] for p in state["posts"])
-            if days != ["2026-11-25", "2026-11-28"]:
+            if days != ["2026-11-25", "2026-11-28", "2026-11-30"]:
                 bad.append(f"posts landed on {days}, expected the start day and three days on")
         # the rest of the build: collection, links, tasks, creatives
         if len(state["collections"]) != 1:
@@ -281,16 +341,23 @@ def run():
             bad.append(f"{len(state['product_collections'])} pieces put in it, expected 1")
         if len(state["links"]) != 2:
             bad.append(f"{len(state['links'])} tracked links, expected one organic and one per ad set")
-        if len(state["tasks"]) != 3:
-            bad.append(f"{len(state['tasks'])} tasks raised, expected 3")
-        if len(state["images"]) != 2:
-            bad.append(f"{len(state['images'])} image runs, expected one per post naming a piece")
-        else:
-            counts = {c.get("count") for c in state["images"]}
-            if counts != {2}:
-                bad.append(f"image runs asked for {counts}, expected 2 each")
-        if len(state["assets"]) != 4:
-            bad.append(f"{len(state['assets'])} creatives stored, expected 4")
+        if len(state["tasks"]) != 4:
+            bad.append(f"{len(state['tasks'])} tasks raised, expected 4")
+        # one feed image, one story added by hand below, three carousel slides
+        shapes = sorted(c.get("aspect") for c in state["images"])
+        if shapes != ["4:5", "4:5", "4:5", "4:5", "9:16"]:
+            bad.append(f"images were asked for in {shapes}, expected four 4:5 and one 9:16")
+        made = sorted(f"{a.get('format')}{a.get('slide_no')}" for a in state["assets"])
+        if made != ["carousel1", "carousel2", "carousel3", "feed1", "story1"]:
+            bad.append(f"images were stored as {made}")
+        for c in state["images"]:
+            camp = c.get("campaign") or {}
+            if camp.get("casting") != PROPOSAL["casting"] or camp.get("idea") != PROPOSAL["spine"]:
+                bad.append("an image was made without the campaign's own brief"); break
+        if any(not c.get("anchor_url") for c in state["images"][1:]):
+            bad.append("later images do not follow the first, so the set will not match")
+        if {p.get("status") for p in state["posts"]} != {"In review"}:
+            bad.append(f"posts were saved as {[p.get('status') for p in state['posts']]}, expected In review")
         after_run = pg.inner_text("body")
         if "Nothing was sent to Meta" not in after_run:
             bad.append("the build does not say it stopped at Meta")

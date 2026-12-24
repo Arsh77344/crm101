@@ -62,7 +62,7 @@ def run():
         # next page added to a section trips this check rather than sliding past
         # it.
         counts = pg.eval_on_selector_all(".nav-sec-n", "e => e.map(x => x.textContent.trim())")
-        if counts != ["5", "7", "3", "6", "5", "5", "5", "6"]:
+        if counts != ["5", "7", "3", "7", "5", "5", "5", "6"]:
             bad.append(f"section counts are {counts}")
         if max(int(c) for c in counts) > 7:
             bad.append(f"a section now holds more than 7 pages: {counts}")

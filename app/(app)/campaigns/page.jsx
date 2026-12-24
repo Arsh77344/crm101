@@ -1,15 +1,19 @@
 'use client';
-import { checkResults } from '@/lib/reliability.mjs';
+import { checkResults, localDate } from '@/lib/reliability.mjs';
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useQuery, insertRow, updateRow, upsertRow, formValues } from '@/lib/db';
+import { phaseOf } from '@/lib/campaignHistory.mjs';
+import CampaignHistory from '@/components/CampaignHistory';
+import PostReview, { POST_COLUMNS } from '@/components/PostReview';
 import { Page, Stat, Badge, Empty, Loading, ErrorNote, money, when } from '@/components/ui';
 
 const CHANNELS = ['Email', 'Instagram', 'WhatsApp', 'SMS', 'Facebook', 'Google Ads', 'Offline'];
 const OBJECTIVES = ['Awareness', 'Lead generation', 'Sales', 'Retention', 'Launch'];
 const STATUS = ['Draft', 'Scheduled', 'Running', 'Paused', 'Completed', 'Archived'];
-const POST_STATUS = ['Idea', 'Draft', 'Approved', 'Scheduled', 'Published'];
+// Approving happens in the review, never on the way in.
+const POST_STATUS = ['Idea', 'Draft', 'In review'];
 
 function Campaigns() {
   const router = useRouter();
@@ -18,15 +22,19 @@ function Campaigns() {
   const [err, setErr] = useState('');
 
   const q = useQuery(async (c) => {
-    const [camps, members, posts, contacts, products] = checkResults(await Promise.all([
+    const [camps, members, posts, contacts, products, results, drafts] = checkResults(await Promise.all([
       c.from('campaigns').select('*').order('created_at', { ascending: false }),
       c.from('campaign_members').select('campaign_id,member_status,contacts(contact_id,full_name,email,contact_type,lifecycle_stage)'),
-      c.from('campaign_posts').select('*,products(public_product_name)').order('scheduled_for'),
+      c.from('campaign_posts').select(POST_COLUMNS).order('scheduled_for'),
       c.from('contactable').select('*').order('full_name'),
       c.from('products').select('product_id,public_product_name').order('public_product_name'),
+      c.rpc('campaign_results'),
+      c.from('campaign_threads').select('thread_id,title,proposal,updated_at').neq('status', 'Approved')
+        .is('campaign_id', null).order('updated_at', { ascending: false }).limit(20),
     ]));
     return { camps: camps.data || [], members: members.data || [], posts: posts.data || [],
-      contacts: contacts.data || [], products: products.data || [] };
+      contacts: contacts.data || [], products: products.data || [],
+      results: Array.isArray(results.data) ? results.data : [], drafts: drafts.data || [] };
   }, []);
 
   async function createCampaign(e) {
@@ -56,7 +64,7 @@ function Campaigns() {
     } catch (e2) { setErr(e2.message); }
   }
 
-  if (q.loading) return <Page title="Campaigns"><Loading /></Page>;
+  if (q.loading && !q.data) return <Page title="Campaigns"><Loading /></Page>;
   if (q.error) return <Page title="Campaigns"><ErrorNote error={q.error} /><button className="btn" onClick={q.reload}>Retry</button></Page>;
   const d = q.data;
   const current = id ? d.camps.find((c) => c.campaign_id === id) : null;
@@ -118,6 +126,8 @@ function Campaigns() {
                 <button className="btn btn-primary btn-sm">Add to plan</button>
               </form>
             </div>
+
+            <PostReview posts={posts} onChange={q.reload} />
 
             <div className="card">
               <div className="card-head"><h3>Audience</h3><span className="small muted">{members.length} people</span></div>
@@ -193,40 +203,23 @@ function Campaigns() {
     );
   }
 
-  const live = d.camps.filter((c) => ['Running', 'Scheduled'].includes(c.status));
+  const live = d.camps.filter((c) => phaseOf(c, localDate()) === 'now');
   return (
-    <Page title="Campaigns" sub="Plan the audience, the offer and the content in one place.">
+    <Page title="Campaigns" sub="What is running, what is coming up, and how the past ones did.">
       <ErrorNote error={q.error || err} />
       <div className="kpi-row" style={{ marginBottom: 18 }}>
-        <Stat label="In flight" value={live.length} delta={`${d.camps.length} campaigns total`} />
+        <Stat label="Running now" value={live.length} delta={`${d.camps.length} campaigns total`} />
         <Stat label="Budget committed" value={money(d.camps.reduce((s, c) => s + Number(c.budget || 0), 0))} />
         <Stat label="Spent so far" value={money(d.camps.reduce((s, c) => s + Number(c.spend || 0), 0))} />
         <Stat label="Content planned" value={d.posts.length} />
       </div>
 
       <div className="grid" style={{ gridTemplateColumns: '1fr 340px' }}>
-        <div className="card">
-          <div className="card-head"><h3>All campaigns</h3></div>
-          {d.camps.length === 0 ? <Empty title="No campaigns yet" hint="Start one on the right." /> : (
-            <div className="t-wrap"><table className="table">
-              <thead><tr><th>Campaign</th><th>Channel</th><th>Audience</th><th className="num">People</th>
-                <th className="num">Posts</th><th>Status</th><th></th></tr></thead>
-              <tbody>{d.camps.map((c) => (
-                <tr key={c.campaign_id}>
-                  <td><strong>{c.campaign_name}</strong><div className="small faint">{c.objective}</div></td>
-                  <td className="small">{c.channel}</td>
-                  <td className="small">{c.audience_type}</td>
-                  <td className="num">{d.members.filter((m) => m.campaign_id === c.campaign_id).length}</td>
-                  <td className="num">{d.posts.filter((p) => p.campaign_id === c.campaign_id).length}</td>
-                  <td><Badge>{c.status}</Badge></td>
-                  <td style={{ textAlign: 'right' }}>
-                    <button className="btn btn-sm" onClick={() => router.replace(`/campaigns?id=${c.campaign_id}`)}>Open</button></td>
-                </tr>))}</tbody></table></div>
-          )}
-        </div>
+        <CampaignHistory camps={d.camps} posts={d.posts} results={d.results} drafts={d.drafts}
+          onOpen={(cid) => router.replace(`/campaigns?id=${cid}`)} onSaved={q.reload} />
 
         <form className="card" onSubmit={createCampaign}>
-          <div className="card-head"><h3>New campaign</h3></div>
+          <div className="card-head"><h3>Add one by hand</h3></div>
           <div className="card-body">
             <div className="field"><label>Campaign name</label><input name="campaign_name" required placeholder="Festive Edit — Instagram" /></div>
             <div className="field"><label>Objective</label>

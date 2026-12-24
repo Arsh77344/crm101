@@ -190,7 +190,11 @@
    "shot_angle",
    "check_result",
    "chosen",
-   "created_at"
+   "created_at",
+   "format",
+   "slide_no",
+   "headline",
+   "line"
   ],
   "campaign_members": [
    "campaign_id",
@@ -222,7 +226,18 @@
    "cta",
    "placement",
    "plan_id",
-   "hashtag_note"
+   "hashtag_note",
+   "format",
+   "formats",
+   "slides",
+   "headline",
+   "shot",
+   "reviewed_by",
+   "reviewed_at",
+   "review_note",
+   "script",
+   "video_url",
+   "phase"
   ],
   "campaign_threads": [
    "thread_id",
@@ -258,7 +273,15 @@
    "audience_note",
    "ad_plan",
    "market",
-   "occasion_id"
+   "occasion_id",
+   "key_line",
+   "spine",
+   "casting",
+   "occasion_name",
+   "look_id",
+   "media_plan",
+   "test_plan",
+   "learned"
   ],
   "carts": [
    "cart_id",
@@ -1221,10 +1244,12 @@
   "campaign_messages>campaign_threads",
   "campaign_posts>campaigns",
   "campaign_posts>products",
+  "campaign_posts>profiles",
   "campaign_posts>social_plans",
   "campaign_threads>campaigns",
   "campaign_threads>occasions",
   "campaigns>campaign_threads",
+  "campaigns>looks",
   "campaigns>occasions",
   "carts>contacts",
   "carts>orders",
@@ -1270,6 +1295,7 @@
   "marketing_permissions>contacts",
   "member_overrides>permission_areas",
   "member_overrides>profiles",
+  "oauth_states>profiles",
   "opportunities>companies",
   "opportunities>contacts",
   "order_items>orders",
@@ -1307,8 +1333,7 @@
   "tasks>campaigns",
   "tasks>contacts",
   "tasks>products",
-  "tasks>profiles",
-  "oauth_states>profiles"
+  "tasks>profiles"
  ],
- "taken_at": "2026-12-22"
+ "taken_at": "2026-12-25"
 }
